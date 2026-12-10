@@ -738,7 +738,7 @@ function vimOpen(arg){const p=arg?resolve(arg):null;let txt='',msg='"[No Name]"'
     else if(n){txt=n.f||'';msg=`"${arg}" ${txt.split('\n').length}L, ${new Blob([txt]).size}B`}
     else{isNew=true;msg=`"${arg}" [New]`}}
   const el=document.createElement('div');el.id='vim';el.style.top=term.querySelector('.hud').offsetHeight+'px';
-  el.innerHTML='<div class="vb"></div><div class="vk"><button data-k="esc">ESC</button><button data-k="i">i</button><button data-k=":w">:w</button><button data-k=":q!">:q!</button><button data-k=":wq">:wq</button></div><div class="vs"><span class="l1"></span><span class="r1"></span></div>';
+  el.innerHTML='<div class="vb"></div><div class="vk">'+(ro?'<button data-k=":q">:q</button>':'<button data-k="esc">ESC</button><button data-k="i">i</button><button data-k=":w">:w</button><button data-k=":q!">:q!</button><button data-k=":wq">:wq</button>')+'</div><div class="vs"><span class="l1"></span><span class="r1"></span></div>';
   term.appendChild(el);el.addEventListener('pointerdown',e=>{e.preventDefault();const b=e.target.closest('button');if(b){const k=b.dataset.k;if(k==='esc')vimKey('Escape');else if(k==='i')vimFeed('i');else{vimKey('Escape');vimFeed(k);vimKey('Enter')}}cli.focus()});
   V={el,path:p,name:arg||'',lines:txt.split('\n'),r:0,c:0,top:0,m:'n',cmd:'',msg,err:false,mod:false,ro,pend:'',undo:[],nu:false};
   mode='vim';cli.value='';cli.focus();try{if(document.fullscreenElement)navigator.keyboard?.lock?.(['Escape'])}catch(e){}vimDraw()}
@@ -759,7 +759,9 @@ function vimSet(r,t){V.lines[r]=t;V.mod=true}
 function vimMsg(t,err=false){V.msg=t;V.err=err}
 function vimIns(t){for(const ch of t){const L=[...V.lines[V.r]];if(ch==='\n'){vimSet(V.r,L.slice(0,V.c).join(''));V.lines.splice(V.r+1,0,L.slice(V.c).join(''));V.r++;V.c=0}else{L.splice(V.c,0,ch);vimSet(V.r,L.join(''));V.c++}}}
 function vimFeed(t){if(!V)return;for(const ch of t){if(V.m==='i')vimIns(ch);else if(V.m==='c')V.cmd+=ch;else vimNormal(ch)}vimClamp();vimDraw()}
+const VEDIT='iaAIoOxuDdrZ';
 function vimNormal(k){V.err=false;const pd=V.pend;V.pend='';
+  if(V.ro&&(VEDIT.includes(k)&&!(pd==='g'))){vimMsg("E21: Cannot make changes, 'modifiable' is off",true);return}
   if(pd==='d'&&k==='d'){vimSnap();V.lines.splice(V.r,1);if(!V.lines.length)V.lines=[''];V.mod=true;return}
   if(pd==='g'&&k==='g'){V.r=0;return}if(pd==='Z'&&k==='Z'){vimEx('x');return}
   if(pd==='r'){const L=[...V.lines[V.r]];if(L.length){vimSnap();L[V.c]=k;vimSet(V.r,L.join(''))}return}
@@ -784,6 +786,7 @@ function vimWrite(name){const p=name?resolve(name):V.path;if(!p){vimMsg('E32: No
 function vimEx(c){c=c.trim();V.m='n';const m=/^(\w+)(!?)\s*(.*)$/.exec(c)||[];const [,cmd,bang,arg]=m;
   if(/^\d+$/.test(c)){V.r=Number(c)-1;return}
   if(c==='')return;
+  if(V.ro&&/^(w|wq|x|wa|wqa|xa)$/.test(cmd||'')){vimMsg(`"${V.name}" E212: Can't open file for writing  (:q で終了)`,true);return}
   if(cmd==='w'&&!bang){vimWrite(arg);return}
   if(cmd==='w'&&bang){vimWrite(arg);return}
   if((cmd==='wq'||cmd==='x')){if(cmd==='x'&&!V.mod){vimQuit();return}if(vimWrite(arg))vimQuit();return}
@@ -799,6 +802,7 @@ function vimKey(k,e){if(!V)return;const K={ArrowLeft:'h',ArrowRight:'l',ArrowUp:
     else if(V.m==='c'){if(V.cmd)V.cmd=V.cmd.slice(0,-1);else V.m='n'}else V.c--}
   else if(k==='Tab'){if(V.m==='i')vimIns('  ')}
   else if(k==='Delete'){if(V.m!=='c')vimNormal('x')}
+  if(V&&V.ro&&V.m==='i')V.m='n';
   else if(k==='CtrlC'){if(V.m==='i'||V.m==='c'){V.m='n'}else vimMsg('Type  :qa!  and press <Enter> to abandon all changes and exit Vim')}
   vimClamp();vimDraw()}
 cli.addEventListener('input',e=>{if(!V||e.isComposing)return;const v=cli.value;cli.value='';if(v)vimFeed(v)});

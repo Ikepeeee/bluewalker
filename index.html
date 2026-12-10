@@ -137,6 +137,14 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offse
 .acts button,.acts a{display:inline-flex;align-items:center;min-height:44px;background:var(--blue);color:#fff;border:0;border-radius:4px;padding:0 20px;font-weight:700;text-decoration:none}
 .acts a{background:#fff;color:#000}
 @media(max-width:600px){.wx{grid-template-columns:minmax(0,1fr)}}
+#vim{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;background:var(--bg);z-index:5;font-size:inherit}
+#vim .vb{flex:1;overflow:hidden;padding:8px max(3vw,14px) 0;white-space:pre}
+#vim .vr{min-height:1.5em;line-height:1.5em}#vim .vt{color:#4a6fa8}#vim .vn{color:#4a6fa8;display:inline-block;min-width:4ch;text-align:right;margin-right:1ch}
+#vim .vc{background:var(--ink);color:var(--bg)}#vim.ins .vc{background:none;color:inherit;box-shadow:-2px 0 0 var(--cyan)}
+#vim .vs{display:flex;justify-content:space-between;gap:12px;padding:2px max(3vw,14px) 10px;line-height:1.5em;white-space:pre;min-height:1.5em}
+#vim .vs .m{color:var(--ink);font-weight:700}#vim .vs .e{color:#ff6b81}#vim .vs .p{color:#7fb2ff}
+#vim .vk{display:none;gap:8px;padding:0 max(3vw,14px) 10px}#vim .vk button{background:#0b2148;color:var(--ink);border:1px solid #1d3f73;border-radius:16px;padding:0 12px;min-height:36px;font-size:13px}
+@media (pointer:coarse){#vim .vk{display:flex}}
 </style>
 <section id="term">
   <div class="hud">
@@ -567,8 +575,6 @@ async function run(raw){
   const echo=line('','p');echo.innerHTML=`<span class="u">${$('ps1').textContent.replace(/</g,'&lt;')}</span>`;echo.append(s);
   if(raw.includes('!!')&&hist.length)line(s,'d');
   if(!s)return;hist.push(s);hi=hist.length;
-  if(mode==='vim'){if(/^:(q!?|wq!?|x)$/.test(s)){mode='free';setPs1();line('vim を終了しました。おめでとうございます。','g');vimTry=0}
-    else{line(`E492: Not an editor command: ${s}`,'r');if(/help|esc/i.test(s)||++vimTry>=3)line('vim の終了方法を検索しています…… ヒント: :q','d')}return}
   const pi=s.indexOf('|');let pat=null;
   if(pi>0){const m=s.slice(pi+1).trim().match(/^grep\s+(?:-i\s+)?(.+)$/);if(!m){line('bash: パイプは grep だけ対応しています','r');code=1;return}pat=m[1].replace(/^["']|["']$/g,'');s=s.slice(0,pi).trim();cap=[]}
   mode='busy';promptEl.style.visibility='hidden';
@@ -676,7 +682,7 @@ async function exec(s,g){
   case 'rm':{if(!(a.some(x=>/^-\w*r/.test(x))&&a.includes('/'))){line('rm: 消すほどのものがありません','d');return 1}
     await wipeAll();return 0}
   case 'sl':await slTrain();return 0;
-  case 'vim':case 'vi':for(let i=0;i<8;i++)line('~','vim');line(`"${a[0]||'[No Name]'}" [readonly]`,'vim');mode='vim';$('ps1').textContent='';vimTry=0;return 0;
+  case 'vim':case 'vi':case 'view':vimOpen(a.find(x=>!x.startsWith('-')));vimTry=0;return 0;
   case 'nano':case 'emacs':line(`${c}? ここは vim しか置いていません`,'d');return 127;
   case ':q':case ':wq':case ':q!':line('ここは vim ではありません（気持ちはわかります）','d');return 127;
   case 'curl':{if(!a[0]||!a[0].startsWith('wttr.in')){line(`curl: (6) Could not resolve host: ${a[0]||''}`,'r');line('  外部への通信は別班が遮断しています（wttr.in を除く）','d');return 6}
@@ -723,10 +729,86 @@ async function exec(s,g){
   default:line(`bash: ${c}: command not found`,'r');line('  （そのコマンドは別班の管轄外です）','d');return 127}
 }
 
+/* ---------- vim（簡易） ---------- */
+let V=null;
+function vimOpen(arg){const p=arg?resolve(arg):null;let txt='',msg='"[No Name]"',ro=false,isNew=false;
+  if(p){const pl=locked(p.slice(0,-1)),n=pl?null:node(p);
+    if(pl){ro=true;msg=`"${arg}" [Permission Denied]`}
+    else if(n&&n.ch){msg=`"${arg}" is a directory`;ro=true}
+    else if(n){txt=n.f||'';msg=`"${arg}" ${txt.split('\n').length}L, ${new Blob([txt]).size}B`}
+    else{isNew=true;msg=`"${arg}" [New]`}}
+  const el=document.createElement('div');el.id='vim';el.style.top=term.querySelector('.hud').offsetHeight+'px';
+  el.innerHTML='<div class="vb"></div><div class="vk"><button data-k="esc">ESC</button><button data-k="i">i</button><button data-k=":w">:w</button><button data-k=":q!">:q!</button><button data-k=":wq">:wq</button></div><div class="vs"><span class="l1"></span><span class="r1"></span></div>';
+  term.appendChild(el);el.addEventListener('pointerdown',e=>{e.preventDefault();const b=e.target.closest('button');if(b){const k=b.dataset.k;if(k==='esc')vimKey('Escape');else if(k==='i')vimFeed('i');else{vimKey('Escape');vimFeed(k);vimKey('Enter')}}cli.focus()});
+  V={el,path:p,name:arg||'',lines:txt.split('\n'),r:0,c:0,top:0,m:'n',cmd:'',msg,err:false,mod:false,ro,pend:'',undo:[],nu:false};
+  mode='vim';cli.value='';cli.focus();try{if(document.fullscreenElement)navigator.keyboard?.lock?.(['Escape'])}catch(e){}vimDraw()}
+function vimClose(){if(!V)return;V.el.remove();V=null;try{navigator.keyboard?.unlock?.()}catch(e){}}
+const vesc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+function vimDraw(){if(!V)return;const b=V.el.querySelector('.vb');const rh=parseFloat(getComputedStyle(b).fontSize)*1.5;const rows=Math.max(3,Math.floor((b.clientHeight-8)/rh));
+  if(V.r<V.top)V.top=V.r;if(V.r>=V.top+rows)V.top=V.r-rows+1;let h='';
+  for(let i=V.top;i<V.top+rows;i++){if(i>=V.lines.length){h+='<div class="vr vt">~</div>';continue}const L=V.lines[i];let row=V.nu?`<span class="vn">${i+1}</span>`:'';
+    if(i===V.r&&V.m!=='c'){const ch=[...L];const c=Math.min(V.c,ch.length);row+=vesc(ch.slice(0,c).join(''))+`<span class="vc">${vesc(ch[c]||' ')}</span>`+vesc(ch.slice(c+1).join(''))}else row+=vesc(L);h+=`<div class="vr">${row}</div>`}
+  b.innerHTML=h;V.el.classList.toggle('ins',V.m==='i');
+  const l=V.el.querySelector('.l1');l.className='l1';
+  if(V.m==='c'){l.textContent=':'+V.cmd+'█'}else if(V.m==='i'){l.textContent='-- INSERT --';l.classList.add('m')}else{l.textContent=V.msg;if(V.err)l.classList.add('e')}
+  V.el.querySelector('.r1').textContent=`${V.r+1},${V.c+1}`+(V.mod?'  [+]':'')}
+function vimLen(){return[...V.lines[V.r]].length}
+function vimClamp(){V.r=Math.max(0,Math.min(V.lines.length-1,V.r));const n=vimLen();V.c=Math.max(0,Math.min(V.m==='i'?n:Math.max(0,n-1),V.c))}
+function vimSnap(){V.undo.push(JSON.stringify([V.lines,V.r,V.c]));if(V.undo.length>50)V.undo.shift()}
+function vimSet(r,t){V.lines[r]=t;V.mod=true}
+function vimMsg(t,err=false){V.msg=t;V.err=err}
+function vimIns(t){for(const ch of t){const L=[...V.lines[V.r]];if(ch==='\n'){vimSet(V.r,L.slice(0,V.c).join(''));V.lines.splice(V.r+1,0,L.slice(V.c).join(''));V.r++;V.c=0}else{L.splice(V.c,0,ch);vimSet(V.r,L.join(''));V.c++}}}
+function vimFeed(t){if(!V)return;for(const ch of t){if(V.m==='i')vimIns(ch);else if(V.m==='c')V.cmd+=ch;else vimNormal(ch)}vimClamp();vimDraw()}
+function vimNormal(k){V.err=false;const pd=V.pend;V.pend='';
+  if(pd==='d'&&k==='d'){vimSnap();V.lines.splice(V.r,1);if(!V.lines.length)V.lines=[''];V.mod=true;return}
+  if(pd==='g'&&k==='g'){V.r=0;return}if(pd==='Z'&&k==='Z'){vimEx('x');return}
+  if(pd==='r'){const L=[...V.lines[V.r]];if(L.length){vimSnap();L[V.c]=k;vimSet(V.r,L.join(''))}return}
+  switch(k){
+    case 'h':V.c--;break;case 'l':V.c++;break;case 'j':V.r++;break;case 'k':V.r--;break;
+    case '0':V.c=0;break;case '$':V.c=1e9;break;case 'G':V.r=V.lines.length-1;break;
+    case 'w':{const L=V.lines[V.r];const m=/\s\S/.exec(L.slice(V.c));if(m)V.c+=m.index+1;else if(V.r<V.lines.length-1){V.r++;V.c=0}break}
+    case 'b':{const L=V.lines[V.r].slice(0,V.c);const m=/\S+\s*$/.exec(L);V.c=m?m.index:0;break}
+    case 'i':vimSnap();V.m='i';break;case 'a':vimSnap();V.m='i';V.c++;break;case 'A':vimSnap();V.m='i';V.c=1e9;break;case 'I':vimSnap();V.m='i';V.c=0;break;
+    case 'o':vimSnap();V.lines.splice(V.r+1,0,'');V.r++;V.c=0;V.m='i';V.mod=true;break;
+    case 'O':vimSnap();V.lines.splice(V.r,0,'');V.c=0;V.m='i';V.mod=true;break;
+    case 'x':{const L=[...V.lines[V.r]];if(L.length){vimSnap();L.splice(V.c,1);vimSet(V.r,L.join(''))}break}
+    case 'u':if(V.undo.length){[V.lines,V.r,V.c]=JSON.parse(V.undo.pop());V.mod=true}else vimMsg('Already at oldest change');break;
+    case 'd':case 'g':case 'Z':case 'r':V.pend=k;break;
+    case ':':V.m='c';V.cmd='';break;
+    default:break}}
+function vimWrite(name){const p=name?resolve(name):V.path;if(!p){vimMsg('E32: No file name',true);return false}
+  const disp=name||V.name;if(V.ro&&!name||locked(p.slice(0,-1))){vimMsg(`"${disp}" E212: Can't open file for writing`,true);return false}
+  const dir=node(p.slice(0,-1));if(!dir||!dir.ch||(dir.ch[p[p.length-1]]||{}).ch){vimMsg(`"${disp}" E212: Can't open file for writing`,true);return false}
+  const txt=V.lines.join('\n');const k=p[p.length-1];if(dir.ch[k]){dir.ch[k].f=txt;delete dir.ch[k].enc}else dir.ch[k]=F(txt);
+  if(!V.path){V.path=p;V.name=name}V.mod=false;vimMsg(`"${disp}" ${V.lines.length}L, ${new Blob([txt]).size}B written`);return true}
+function vimEx(c){c=c.trim();V.m='n';const m=/^(\w+)(!?)\s*(.*)$/.exec(c)||[];const [,cmd,bang,arg]=m;
+  if(/^\d+$/.test(c)){V.r=Number(c)-1;return}
+  if(c==='')return;
+  if(cmd==='w'&&!bang){vimWrite(arg);return}
+  if(cmd==='w'&&bang){vimWrite(arg);return}
+  if((cmd==='wq'||cmd==='x')){if(cmd==='x'&&!V.mod){vimQuit();return}if(vimWrite(arg))vimQuit();return}
+  if(cmd==='q'||cmd==='qa'){if(V.mod&&!bang){vimMsg('E37: No write since last change (add ! to override)',true);return}vimQuit();return}
+  if(cmd==='set'&&/^(nu|number)$/.test(arg)){V.nu=true;return}if(cmd==='set'&&/^(nonu|nonumber)$/.test(arg)){V.nu=false;return}
+  vimMsg(`E492: Not an editor command: ${c}`,true);if(/help|esc|exit|quit/i.test(c)||++vimTry>=3){V.msg+='   (hint: :q)'}}
+function vimQuit(){vimClose();mode='free';setPs1();inlinePrompt(term.classList.contains('inline'));cli.value='';cli.focus();vimTry=0}
+function vimKey(k,e){if(!V)return;const K={ArrowLeft:'h',ArrowRight:'l',ArrowUp:'k',ArrowDown:'j'};
+  if(k==='Escape'){if(V.m==='i'){V.m='n';V.c--}else if(V.m==='c')V.m='n';V.pend=''}
+  else if(K[k]){if(V.m==='c')return;if(V.m==='i'){if(k==='ArrowLeft')V.c--;else if(k==='ArrowRight')V.c++;else if(k==='ArrowUp')V.r--;else V.r++}else vimNormal(K[k])}
+  else if(k==='Enter'){if(V.m==='i')vimIns('\n');else if(V.m==='c'){vimEx(V.cmd);if(!V)return}else V.r++}
+  else if(k==='Backspace'){if(V.m==='i'){if(V.c>0){const L=[...V.lines[V.r]];L.splice(V.c-1,1);vimSet(V.r,L.join(''));V.c--}else if(V.r>0){const prev=V.lines[V.r-1];V.c=[...prev].length;vimSet(V.r-1,prev+V.lines[V.r]);V.lines.splice(V.r,1);V.r--}}
+    else if(V.m==='c'){if(V.cmd)V.cmd=V.cmd.slice(0,-1);else V.m='n'}else V.c--}
+  else if(k==='Tab'){if(V.m==='i')vimIns('  ')}
+  else if(k==='Delete'){if(V.m!=='c')vimNormal('x')}
+  else if(k==='CtrlC'){if(V.m==='i'||V.m==='c'){V.m='n'}else vimMsg('Type  :qa!  and press <Enter> to abandon all changes and exit Vim')}
+  vimClamp();vimDraw()}
+cli.addEventListener('input',e=>{if(!V||e.isComposing)return;const v=cli.value;cli.value='';if(v)vimFeed(v)});
+cli.addEventListener('compositionend',()=>{if(!V)return;setTimeout(()=>{const v=cli.value;cli.value='';if(v)vimFeed(v)},0)});
+addEventListener('resize',()=>{if(V){V.el.style.top=term.querySelector('.hud').offsetHeight+'px';vimDraw()}});
+
 /* ---------- 入力 ---------- */
 document.addEventListener('keydown',e=>{
   if(!active)return;
-  if(e.ctrlKey&&(e.key==='l'||e.key==='L')&&mode!=='script'){e.preventDefault();clearOut();return}
+  if(e.ctrlKey&&(e.key==='l'||e.key==='L')&&mode!=='script'&&!V){e.preventDefault();clearOut();return}
   if(mode==='done'){if(e.ctrlKey&&(e.key==='c'||e.key==='C')){e.preventDefault();toFree();return}
     if(e.key==='Enter'&&seq.endsWith('su -')&&!busy){e.preventDefault();seq='';line('','p').innerHTML='<span class="u">blue@walker:~$ </span>su -';startSu('done');return}
     if(e.key.length===1&&!e.ctrlKey&&!e.metaKey)seq=(seq+e.key.toLowerCase()).slice(-8);return}
@@ -741,6 +823,8 @@ document.addEventListener('keydown',e=>{
   hit()});
 cli.addEventListener('keydown',e=>{
   if(e.isComposing||e.keyCode===229)return;
+  if(V){if(e.ctrlKey&&(e.key==='c'||e.key==='C')){e.preventDefault();vimKey('CtrlC');return}if(e.ctrlKey&&e.key==='['){e.preventDefault();vimKey('Escape');return}
+    if(['Escape','Enter','Backspace','Tab','Delete','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();vimKey(e.key)}return}
   if(e.key==='Tab'){e.preventDefault();if(mode==='free')complete();return}
   if(e.ctrlKey&&(e.key==='c'||e.key==='C')){e.preventDefault();if(mode!=='busy'){line(`${$('ps1').textContent}${cli.value}^C`,'d');cli.value=''}return}
   if(e.key==='ArrowUp'){e.preventDefault();if(hi>0){hi--;cli.value=hist[hi]}return}
@@ -756,7 +840,7 @@ async function begin(full){SFX.init();
   const useGeo=$('geo').checked;store.set('bw-geo',useGeo?'1':'0');const gp=useGeo&&!HERE?askGeo():null;
   if(full){try{await document.documentElement.requestFullscreen()}catch(err){}}
   if(gp)gp.then(h=>{if(h){HERE=h;CITIES.here=['現在地付近',h.lat,h.lon]}});
-  gen++;$('start').classList.remove('on');term.classList.add('on');active=true;rain(false);
+  vimClose();gen++;$('start').classList.remove('on');term.classList.add('on');active=true;rain(false);
   inlinePrompt(false);out.innerHTML='';stage=0;typed=0;keys=0;busy=false;auto=false;spam=0;extra=0;awakeCount=0;awake=false;stamps=[];
   dropRoot();PROCS=mkProcs();satDown=false;cli.type='text';FS=mkFS();curFS=FS;cwd=[];homeCwd=[];host='walker';hist=[];hi=0;failed=0;lastWx=null;code=0;
   $('keys').textContent=0;$('en').textContent=10;progress();toScript();busy=true;const g=gen;

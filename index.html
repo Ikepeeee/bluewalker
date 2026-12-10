@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Blue@walker ハッキング体験</title>
+<title>blue@walker ハッキング体験</title>
 <meta name="claude:search" content="ドラマ風の天才ハッカー気分を味わえるハッキングシミュレーター。キーボードや画面を適当に連打するとそれらしいコマンドが次々に入力され、Enterで派手な演出とともに実行される。高速で打つと覚醒モードになる。su - で入れる対話シェルでは偽のLinuxシェルで架空のトップシークレットを解錠したり架空のサーバーに侵入したりできる。最後は衛星への経路をたどる網目状の演出と衛星カメラのズームのあと、苦労して突破した先のコンソールに明日の天気予報が大きく表示されるだけというオチで、Xにシェアできる。hackertyperの系譜にあるターミナル演出で、実際の攻撃は一切行わない。">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23030a1a'/%3E%3Crect x='3' y='3' width='58' height='58' rx='11' fill='none' stroke='%232f7bff' stroke-width='3'/%3E%3Ctext x='32' y='47' font-family='ui-monospace,Menlo,Consolas,monospace' font-size='50' font-weight='800' text-anchor='middle' fill='%235ee0ff'%3E@%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -41,7 +41,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offse
 .geo{display:flex;gap:8px;align-items:center;font-size:14px;color:#a9c4ea;cursor:pointer;min-height:44px}.geo input{width:18px;height:18px;accent-color:var(--blue)}
 </style>
 <section id="start" class="on">
-  <div class="logo" role="button" tabindex="0" aria-label="開始">Blue<span>@</span>walker<i class="cur2"></i></div>
+  <div class="logo" role="button" tabindex="0" aria-label="開始">blue<span>@</span>walker<i class="cur2"></i></div>
   <label class="geo"><input type="checkbox" id="geo"> 位置情報を許可する</label>
 </section>
 
@@ -138,7 +138,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offse
 </style>
 <section id="term">
   <div class="hud">
-    <span class="t" id="title">Blue@walker</span>
+    <span class="t" id="title">blue@walker</span>
     <span>侵入率 <b id="pct">0%</b><span class="gauge"><i id="bar"></i></span></span>
     <span id="enemy">敵ハッカー <b id="en">10</b>人</span>
     <span>打鍵 <b id="keys">0</b></span>
@@ -398,7 +398,7 @@ async function finale(g){
   await decrypt('GEO-36E の正体: 気象衛星',1100);await sleep(300);
   line('衛星からの最後のメッセージ:','d');await decrypt(w.pop>=40?'「明日は、傘を持て」':'「明日、傘はいらない」',1300,'y');await sleep(500);
   await showWx(key,true);if(g!==gen)return;
-  line(touch?'# hint: tap [Blue@walker] x5 → interactive shell':'# hint: su -','d');busy=false;mode='done';hint.textContent='';hint.classList.remove('ready');typedEl.textContent=''}
+  line(touch?'# hint: tap [blue@walker] x5 → interactive shell':'# hint: su -','d');busy=false;mode='done';hint.textContent='';hint.classList.remove('ready');typedEl.textContent=''}
 async function autoplay(){
   if(auto||mode!=='script'||stage>=S.length)return;auto=true;const g=gen;line('>> AI相棒が操縦を引き継ぎました（何かキーを押すと解除）','c');
   while(auto&&g===gen&&mode==='script'&&stage<S.length){
@@ -409,7 +409,7 @@ async function autoplay(){
 /* ---------- 偽シェル ---------- */
 const F=t=>({f:t});
 function mkFS(){return{ch:{
-  'readme.txt':F('ようこそ、Blue@walker。\nこの端末の top_secret/ は別班員専用です。\n周辺のサーバーは netmap で探せます。\n使えるコマンドは help で確認できます。'),
+  'readme.txt':F('ようこそ、blue@walker。\nこの端末の top_secret/ は別班員専用です。\n周辺のサーバーは netmap で探せます。\n使えるコマンドは help で確認できます。'),
   '.bash_history':F('cd ~\nvim notes/memo.txt\nunlock top_secret ****-manju\n# 前半は、置かれる饅頭の色をローマ字で\nrm -rf /   # ……やめとこ\ncurl wttr.in'),
   'wish.db':F('ÿØ¤▒▒%#@x0F▓░▒ (暗号化されています。decrypt wish.db を試してください)'),
   'notes':{ch:{'memo.txt':F('饅頭が置かれたら緊急招集。\n色は……言わなくてもわかるな。'),'todo.txt':F('- 栄養ドリンクを買う\n- リンゴを買う\n- 静止衛星の正体を調べる（最重要）')}},
@@ -528,7 +528,7 @@ async function exec(s,g){
     const n=node(p);if(!n){line(`bash: cd: ${a[0]}: No such file or directory`,'r');return 1}if(!n.ch){line(`bash: cd: ${a[0]}: Not a directory`,'r');return 1}cwd=p;setPs1();return 0}
   case 'pwd':line('/home/blue'+pathStr(cwd).slice(1));return 0;
   case 'cat':{if(!a[0]){line('cat: ファイル名を指定してください','r');return 1}
-    if(a[0]==='/etc/passwd'){['root:x:0:0:root:/root:/bin/bash','blue:x:1000:1000:Blue@walker,,,:/home/blue:/bin/bash','f:x:1001:1001:F (もう一人の自分):/home/f:/bin/bash','manju:x:999:999:red manju delivery:/nonexistent:/usr/sbin/nologin','nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin'].forEach(t=>line(t));return 0}
+    if(a[0]==='/etc/passwd'){['root:x:0:0:root:/root:/bin/bash','blue:x:1000:1000:blue@walker,,,:/home/blue:/bin/bash','f:x:1001:1001:F (もう一人の自分):/home/f:/bin/bash','manju:x:999:999:red manju delivery:/nonexistent:/usr/sbin/nologin','nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin'].forEach(t=>line(t));return 0}
     if(a[0]==='/etc/hostname'){line(host);return 0}
     if(a[0]==='/etc/shadow'){if(!root){line('cat: /etc/shadow: Permission denied','r');line('  （root なら……）','d');return 1}
       ['root:$6$GEO36E$Zq8v0kR1....（黒塗り）....:20432:0:99999:7:::','blue:$6$b1uE$Wl7m3....（黒塗り）....:20432:0:99999:7:::','f:$6$akai$3xHn9pQ2Lr8tVb6Y0dKe1....:20432:0:99999:7:::','manju:!:20432::::::','nobody:*:20432:0:99999:7:::'].forEach(t=>line(t));
@@ -574,7 +574,7 @@ async function exec(s,g){
   case 'shutdown':case 'reboot':case 'poweroff':case 'halt':{if(!root){line(`${c}: must be superuser.`,'r');return 1}
     line('Broadcast message from root@walker: The system is going down NOW!','r');await sleep(600);term.classList.add('dark');await sleep(1400);term.classList.remove('dark');
     line('……別班は、眠らない。','w');return 0}
-  case 'whoami':if(root){line('root');return 0}line('blue');line('（またの名を Blue@walker。本名: ██████）','d');return 0;
+  case 'whoami':if(root){line('root');return 0}line('blue');line('（またの名を blue@walker。本名: ██████）','d');return 0;
   case 'su':if(root){line('すでに root です','d');return 0}await startSu('free');return 0;
   case 'id':line(root?'uid=0(root) gid=0(root) groups=0(root),666(beppan)':'uid=1000(blue) gid=1000(blue) groups=1000(blue)');return 0;
   case 'uname':line(a.includes('-a')?`Linux ${host} 6.6.6-beppan #1 SMP PREEMPT_DYNAMIC Sun Jul 16 21:00:00 JST 2023 x86_64 GNU/Manju`:'Linux');return 0;
@@ -684,7 +684,7 @@ async function begin(full){
   inlinePrompt(false);out.innerHTML='';stage=0;typed=0;keys=0;busy=false;auto=false;spam=0;extra=0;awakeCount=0;awake=false;stamps=[];
   dropRoot();PROCS=mkProcs();satDown=false;cli.type='text';FS=mkFS();curFS=FS;cwd=[];homeCwd=[];host='walker';hist=[];hi=0;failed=0;lastWx=null;code=0;
   $('keys').textContent=0;$('en').textContent=10;progress();toScript();busy=true;const g=gen;
-  await lines([['Blue@walker terminal v4.0','c'],[touch?'画面を連打して、準備ができたら ENTER。':'Type anything. Press ENTER when the command is ready.','d'],['','']],120);
+  await lines([['blue@walker terminal v4.0','c'],[touch?'画面を連打して、準備ができたら ENTER。':'Type anything. Press ENTER when the command is ready.','d'],['','']],120);
   if(g!==gen)return;busy=false;t0=performance.now();render()}
 $('geo').checked=store.get('bw-geo')==='1';
 const startOn=()=>$('start').classList.contains('on');

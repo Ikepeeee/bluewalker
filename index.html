@@ -47,6 +47,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offse
 
 <style>
 #term{flex-direction:column;background:var(--bg);overflow:hidden}
+#term.wiped>*{opacity:0;transition:opacity .5s}
 #term::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,#ffffff06 0 1px,transparent 1px 3px)}
 .hud{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;padding:10px max(3vw,14px);border-bottom:1px solid #12305e;background:#061633;font-size:13px;transition:box-shadow .3s}
 .hud b{color:#fff}.hud .t{color:var(--cyan);font-weight:800;margin-right:auto}
@@ -528,6 +529,15 @@ async function breach(h){const s=HOSTS[h];
   await decrypt(`SESSION KEY: ${fp().slice(0,24)}`,700,'c');
   await big('ACCESS GRANTED',`${h} に侵入しました`,1200);
   homeCwd=cwd;host=h;curFS=s.fs;cwd=[];line(`Last login: ${new Date().toDateString()} from 2001:db8:36e::7`,'d');line(s.banner,'w');line('exit で手元の端末に戻ります','d');setPs1()}
+async function wipeAll(){const g=gen;mode='busy';inlinePrompt(false);promptEl.style.visibility='hidden';
+  const paths=[];const walk=(n,p)=>{for(const [k,v] of Object.entries(n.ch||{})){paths.push(p+'/'+k);if(v.ch&&!v.lock)walk(v,p+'/'+k)}};walk(FS,'/home/blue');
+  const all=['/boot/vmlinuz-6.8.0-beppan','/etc/passwd','/etc/shadow','/etc/hosts','/etc/systemd/system/geo-36e.service',...paths,'/usr/bin/ssh','/usr/bin/curl','/usr/lib/libc.so.6','/var/log/auth.log','/var/log/geo-36e.log','/bin/bash'];
+  for(let i=0;i<all.length;i++){line(`removed '${all[i]}'`,'r');out.scrollTop=out.scrollHeight;await sleep(Math.max(12,70-i*3));if(g!==gen)return}
+  line('bash: /bin/ls: No such file or directory','r');await sleep(500);if(g!==gen)return;
+  const ls=[...out.children];for(let i=ls.length-1;i>=0;i--){ls[i].remove();if(i%2===0)await sleep(Math.max(4,30-(ls.length-i)));if(g!==gen)return}
+  term.classList.add('wiped');await sleep(900);if(g!==gen)return;
+  gen++;active=false;busy=false;dropRoot();term.classList.remove('on','wiped','free');out.innerHTML='';
+  startLock=performance.now()+900;$('start').classList.add('on')}
 function lsLong(n,all){const ent=Object.entries(n.ch).filter(([k])=>all||!k.startsWith('.'));
   const rows=(all?[['.',{ch:1,perm:n.perm}],['..',{ch:1}]]:[]).concat(ent);line(`total ${rows.length*4}`);
   for(const [k,v] of rows){const perm=v.perm||(v.ch?(v.lock?'d---------':'drwxr-x---'):(k.startsWith('.')?'-rw-------':'-rw-r--r--'));
@@ -664,8 +674,7 @@ async function exec(s,g){
     line('[sudo] password for blue: ','d');await sleep(900);line('blue is not in the sudoers file. This incident will be reported.','r');line('この件は別班に報告されます。','r');await sleep(400);await manju();return 1}
   case 'make':if(/me a sandwich/.test(a.join(' '))){line('What? Make it yourself.');return 1}line("make: *** No targets specified and no makefile found.  Stop.",'r');return 2;
   case 'rm':{if(!(a.some(x=>/^-\w*r/.test(x))&&a.includes('/'))){line('rm: 消すほどのものがありません','d');return 1}
-    for(const d of ['/usr','/etc','/var','/home','/boot','/bin']){await bar('removing '+d,rnd(300,600),'r');if(g!==gen)return 0}
-    await sleep(500);line('……というのは冗談です。何も消していません。','w');return 0}
+    await wipeAll();return 0}
   case 'sl':await slTrain();return 0;
   case 'vim':case 'vi':for(let i=0;i<8;i++)line('~','vim');line(`"${a[0]||'[No Name]'}" [readonly]`,'vim');mode='vim';$('ps1').textContent='';vimTry=0;return 0;
   case 'nano':case 'emacs':line(`${c}? ここは vim しか置いていません`,'d');return 127;
@@ -756,7 +765,7 @@ async function begin(full){SFX.init();
 $('geo').checked=store.get('bw-geo')==='1';
 const sndBtn=$('snd');const sndUI=()=>{sndBtn.textContent=SFX.on?'SND ON':'SND OFF';sndBtn.setAttribute('aria-pressed',SFX.on)};sndUI();
 sndBtn.addEventListener('click',e=>{e.stopPropagation();SFX.on=!SFX.on;store.set('bw-snd',SFX.on?'1':'0');if(SFX.on)SFX.init();sndUI();if(mode==='free')cli.focus()});
-const startOn=()=>$('start').classList.contains('on');
+let startLock=0;const startOn=()=>$('start').classList.contains('on')&&performance.now()>startLock;
 $('start').addEventListener('click',e=>{if(e.target.closest('label'))return;if(startOn())begin(true)});
 document.addEventListener('keydown',e=>{if(!startOn()||active)return;if(e.key===' '&&e.target.closest&&e.target.closest('label'))return;if(e.metaKey||e.ctrlKey||e.altKey||e.key==='Tab')return;e.preventDefault();begin(true)},true);
 }

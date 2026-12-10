@@ -53,6 +53,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offse
 .gauge{width:clamp(90px,16vw,200px);height:8px;background:#0d2550;border-radius:4px;overflow:hidden;display:inline-block;vertical-align:middle;margin-left:6px}
 .gauge i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--blue),var(--cyan));transition:width .6s}
 #enemy b{color:var(--red)}.mode{color:var(--dim)}
+.snd{min-height:28px;background:transparent;border:1px solid #1d3f73;color:var(--dim);border-radius:3px;padding:0 8px;font-size:11px;letter-spacing:.06em}.snd[aria-pressed=true]{color:var(--cyan);border-color:var(--cyan)}
 #term.awake .hud{box-shadow:0 0 28px #5ee0ffaa}
 #term.rootmode{--cyan:#ff7a8a;--blue:#e8344f}#term.rootmode .hud{background:#2a0610;border-bottom-color:#5c1020}#term.rootmode .hud .t::after{content:" #";color:var(--red)}
 #term.awake #out{text-shadow:0 0 6px #5ee0ff88}
@@ -143,6 +144,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offse
     <span id="enemy">敵ハッカー <b id="en">10</b>人</span>
     <span>打鍵 <b id="keys">0</b></span>
     <span class="mode" id="mode"></span>
+    <button class="snd" id="snd" aria-label="効果音">SND ON</button>
   </div>
   <div id="out"></div>
   <div class="chips" id="chips"></div>
@@ -175,28 +177,51 @@ function line(t='',cls=''){const d=document.createElement('div');d.className='l 
   put(d);while(out.children.length>500&&out.firstChild!==promptEl)out.firstChild.remove();out.scrollTop=out.scrollHeight;return d}
 async function lines(arr,gap=60){for(const [t,c] of arr){line(t,c);if(gap)await sleep(gap)}}
 async function bar(label,ms,cls='g'){const d=line('',cls);const n=24,steps=20;
-  for(let i=0;i<=steps;i++){const f=Math.round(n*i/steps);d.textContent=`${label.padEnd(22)} [${'█'.repeat(f)}${'░'.repeat(n-f)}] ${String(Math.round(100*i/steps)).padStart(3)}%`;await sleep(ms/steps)}}
+  for(let i=0;i<=steps;i++){if(i%4===0)SFX.tick();const f=Math.round(n*i/steps);d.textContent=`${label.padEnd(22)} [${'█'.repeat(f)}${'░'.repeat(n-f)}] ${String(Math.round(100*i/steps)).padStart(3)}%`;await sleep(ms/steps)}}
 async function spin(label,ms,doneText,cls='g'){const d=line('',cls);const f='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏';const t0=performance.now();let i=0;
   while(performance.now()-t0<ms){d.textContent=`${f[i++%f.length]} ${label}`;await sleep(70)}d.textContent=`✔ ${label} ${doneText}`}
 async function decrypt(target,ms=1200,cls='w'){const d=line('',cls);const t0=performance.now();
   while(true){const k=Math.min(1,(performance.now()-t0)/ms);const n=Math.floor(target.length*k);
-    d.textContent=target.slice(0,n)+Array.from(target.slice(n),ch=>ch===' '?' ':pick(glyph)).join('');
+    d.textContent=target.slice(0,n)+Array.from(target.slice(n),ch=>ch===' '?' ':pick(glyph)).join('');if(Math.random()<.5)SFX.chatter();
     if(k>=1)break;await sleep(40)}}
 function hexRow(bytes){const addr=(rnd(4096,65535)*16).toString(16).padStart(8,'0');
   return `${addr}  ${bytes.map(b=>b.toString(16).padStart(2,'0')).join(' ')}  |${bytes.map(b=>b>31&&b<127?String.fromCharCode(b):'.').join('')}|`}
 async function dump(n,gap=25,egg=false){const at=egg?rnd(1,n-2):-1;
   for(let i=0;i<n;i++){const b=i===at?[...'..manju..beppan.'].map(c=>c.charCodeAt(0)):Array.from({length:16},()=>rnd(0,255));line(hexRow(b),'d');await sleep(gap)}}
-async function big(text,sub,ms=1300){flash.className='';flash.innerHTML='';const a=document.createElement('div');a.className='big';a.textContent=text;flash.appendChild(a);
+async function big(text,sub,ms=1300){if(/GRANTED|FORCED/.test(text))SFX.granted();else if(/TERMINATED|OFFLINE/.test(text))SFX.boom();else SFX.lock();flash.className='';flash.innerHTML='';const a=document.createElement('div');a.className='big';a.textContent=text;flash.appendChild(a);
   if(sub){const b=document.createElement('div');b.className='c';b.textContent=sub;flash.appendChild(b)}
   flash.classList.add('on');await sleep(ms);flash.className=''}
-function pop(text){const p=document.createElement('div');p.className='pop';p.textContent=text;term.appendChild(p);setTimeout(()=>p.remove(),950)}
-async function manju(){flash.className='on red';
+function pop(text){SFX.awake();const p=document.createElement('div');p.className='pop';p.textContent=text;term.appendChild(p);setTimeout(()=>p.remove(),950)}
+async function manju(){SFX.alarm(6);flash.className='on red';
   flash.innerHTML=`<pre>      .-"""""""-.
     .'           '.
    (    緊 急 招 集    )
     '.___________.'</pre><div class="big" style="color:#fff">EMERGENCY CALL</div><div>赤い饅頭が届きました。直ちに集合せよ</div>`;
   await sleep(2200);flash.className=''}
 
+
+/* ---------- 効果音（Web Audio で合成したオリジナル） ---------- */
+const SFX={ctx:null,on:store.get('bw-snd')!=='0',
+  init(){if(this.ctx||!this.on)return;try{this.ctx=new (window.AudioContext||window.webkitAudioContext)();this.master=this.ctx.createGain();this.master.gain.value=.5;this.master.connect(this.ctx.destination)}catch(e){this.ctx=null}},
+  ok(){if(!this.on)return false;this.init();if(!this.ctx)return false;if(this.ctx.state==='suspended')this.ctx.resume();return true},
+  tone(f,d=.08,{type='sine',vol=.08,to=null,at=0,att=.004}={}){if(!this.ok())return;const c=this.ctx,t=c.currentTime+at,o=c.createOscillator(),g=c.createGain();
+    o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+att);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(this.master);o.start(t);o.stop(t+d+.02)},
+  noise(d=.03,{vol=.06,f=2500,q=.8,to=null,at=0,type='bandpass'}={}){if(!this.ok())return;const c=this.ctx,t=c.currentTime+at,n=Math.max(1,Math.floor(c.sampleRate*d)),b=c.createBuffer(1,n,c.sampleRate),ch=b.getChannelData(0);
+    for(let i=0;i<n;i++)ch[i]=Math.random()*2-1;const src=c.createBufferSource(),fl=c.createBiquadFilter(),g=c.createGain();src.buffer=b;fl.type=type;fl.frequency.setValueAtTime(f,t);if(to)fl.frequency.exponentialRampToValueAtTime(to,t+d);fl.Q.value=q;
+    g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);src.connect(fl);fl.connect(g);g.connect(this.master);src.start(t)},
+  key(){this.noise(.025,{vol:.09,f:1800+Math.random()*2200,q:1.2});this.tone(110+Math.random()*30,.03,{type:'square',vol:.015})},
+  enter(){this.noise(.05,{vol:.12,f:900,q:.9});this.tone(660,.06,{type:'square',vol:.03,at:.03})},
+  tick(){this.tone(1800+Math.random()*400,.018,{type:'square',vol:.012})},
+  chatter(){this.tone(2400+Math.random()*1600,.012,{type:'square',vol:.008})},
+  hop(){this.tone(880,.09,{vol:.06});this.tone(1320,.07,{vol:.03,at:.04})},
+  lock(){[0,.12,.24].forEach((at,i)=>this.tone(1600+i*200,.07,{type:'square',vol:.035,at}))},
+  granted(){[523,659,784,1047].forEach((f,i)=>this.tone(f,.32,{type:'triangle',vol:.07,at:i*.07}));this.noise(.5,{vol:.05,f:6000,to:1200,type:'highpass'})},
+  awake(){this.tone(220,.45,{type:'sawtooth',vol:.05,to:1760});this.noise(.4,{vol:.05,f:800,to:7000})},
+  powerdown(){this.tone(420,.9,{type:'sawtooth',vol:.08,to:35});this.noise(.25,{vol:.12,f:200,type:'lowpass'})},
+  alarm(n=4){for(let i=0;i<n;i++){this.tone(980,.16,{type:'square',vol:.04,at:i*.32});this.tone(740,.16,{type:'square',vol:.04,at:i*.32+.16})}},
+  whoosh(d=5){this.noise(d,{vol:.07,f:300,to:3500,q:.6})},
+  boom(){this.tone(90,.7,{type:'sine',vol:.18,to:30});this.noise(.4,{vol:.1,f:180,type:'lowpass'})}};
 /* ---------- 天気 ---------- */
 const CITIES={tokyo:['東京',35.68,139.76],osaka:['大阪',34.69,135.5],nagoya:['名古屋',35.18,136.91],sapporo:['札幌',43.06,141.35],
   sendai:['仙台',38.27,140.87],hiroshima:['広島',34.39,132.46],fukuoka:['福岡',33.59,130.4],naha:['那覇',26.21,127.68]};
@@ -281,9 +306,9 @@ async function traceRoute(){
         ctx.strokeStyle='rgba(255,90,60,.35)';ctx.lineWidth=10;ctx.beginPath();ctx.arc(hx,hy,22,0,7);ctx.stroke()}
       else{const e=N[path[path.length-1]];const g=ctx.createRadialGradient(e.x,e.y,0,e.x,e.y,60+ph*14);g.addColorStop(0,'rgba(230,255,200,1)');g.addColorStop(.25,'rgba(140,255,120,.8)');g.addColorStop(1,'rgba(80,255,120,0)');
         ctx.fillStyle=g;ctx.beginPath();ctx.arc(e.x,e.y,74,0,7);ctx.fill()}
-      while(logs.length<seg){const i=logs.length;logs.push(`${String(i+1).padStart(2)}  ${hopNames[i%hopNames.length].padEnd(17)} ${rnd(20,280)}ms`);tlog.textContent=logs.slice(-6).join('\n');th.textContent=`hop ${i+1}/${path.length-1}`}
+      while(logs.length<seg){SFX.hop();const i=logs.length;logs.push(`${String(i+1).padStart(2)}  ${hopNames[i%hopNames.length].padEnd(17)} ${rnd(20,280)}ms`);tlog.textContent=logs.slice(-6).join('\n');th.textContent=`hop ${i+1}/${path.length-1}`}
       const left=Math.max(0,59-el/1000*9);tt.textContent=`00:${String(Math.floor(left)).padStart(2,'0')}.${String(Math.floor(left%1*100)).padStart(2,'0')}`;
-      if(!done&&el>=(path.length-1)*SEG){done=true;doneAt=now;ov.querySelector('.tdone').classList.add('on');th.textContent='LOCKED'}
+      if(!done&&el>=(path.length-1)*SEG){SFX.lock();done=true;doneAt=now;ov.querySelector('.tdone').classList.add('on');th.textContent='LOCKED'}
       if(done&&now-doneAt>1800){ov.remove();res(path.length-1);return}
       requestAnimationFrame(frame)}
     requestAnimationFrame(frame)})}
@@ -311,10 +336,10 @@ async function satcam(key){
       const ox=W/2-cx*sc,oy=H/2-cy*sc,n=2**L,x0=Math.floor(-ox/ts),x1=Math.floor((W-ox)/ts),y0=Math.max(0,Math.floor(-oy/ts)),y1=Math.min(n-1,Math.floor((H-oy)/ts));
       for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const im=tileImg(L,((x%n)+n)%n,y);if(im.complete&&im.naturalWidth)ctx.drawImage(im,ox+x*ts,oy+y*ts,ts+1,ts+1)}}
     zm.textContent=`ZOOM ×${Math.round(2**(zf-Z0)).toLocaleString()}`}
-  const t0=performance.now();
+  const t0=performance.now();SFX.whoosh(DUR/1000);
   await new Promise(res=>{function f(now){const k=Math.min(1,Math.max(0,now-t0)/DUR);const e=k<.5?2*k*k:1-(-2*k+2)**2/2;draw(Z0+(Z1-Z0)*e);
     if(k<1)requestAnimationFrame(f);else res()}requestAnimationFrame(f)});
-  await sleep(300);ov.classList.add('lock');await sleep(900);
+  await sleep(300);ov.classList.add('lock');SFX.lock();await sleep(900);
   const m=ov.querySelector('.msg');m.innerHTML='<small>TARGET LOCKED</small><b>静止衛星 GEO-36E を掌握</b>';m.classList.add('on');
   await sleep(2200);ov.remove();return true}
 function askGeo(){return new Promise(res=>{if(!navigator.geolocation)return res(null);
@@ -343,8 +368,8 @@ const S=[
    line('暗号通信を解読','jp')}},
  {cmd:'sudo escalate --root --force --no-log',run:async()=>{
    line('[sudo] password for ghost: ','d');
-   for(let i=0;i<3;i++){term.classList.add('dark');await sleep(70+i*40);term.classList.remove('dark');await sleep(60)}
-   term.classList.add('dark');flash.className='on pl';
+   SFX.powerdown();for(let i=0;i<3;i++){term.classList.add('dark');await sleep(70+i*40);term.classList.remove('dark');await sleep(60)}
+   term.classList.add('dark');SFX.alarm(3);flash.className='on pl';
    flash.innerHTML='<div class="big">!! POWER LOSS</div><div class="r">UPS に切り替えています …</div>';
    await sleep(1300);flash.className='';term.classList.remove('dark');
    await lines([['!! POWER LOSS DETECTED','r'],['!! UPS ONLINE — battery 87%','r'],['Resuming session...','d']],180);
@@ -380,13 +405,13 @@ function shake(){const p=$('prompt');p.classList.remove('shake');void p.offsetWi
 function checkAwake(){const now=performance.now();stamps=stamps.filter(t=>now-t<1000);const on=stamps.length>=8;
   if(on&&!awake){awakeCount++;pop('覚醒')}awake=on;term.classList.toggle('awake',on)}
 setInterval(()=>{if(active)checkAwake()},250);
-function hit(){if(busy||!active||mode!=='script'||stage>=S.length)return;keys++;$('keys').textContent=keys;
+function hit(){if(busy||!active||mode!=='script'||stage>=S.length)return;SFX.key();keys++;$('keys').textContent=keys;
   stamps.push(performance.now());checkAwake();
   if(typed<cur().length){typed=Math.min(cur().length,typed+(awake?rnd(6,10):rnd(2,5)));render()}
   else if(++extra>=(awake?4:12)){extra=0;line('Enter不要 —— 天才は Enter を押さない','c');enter()}}
 async function enter(){if(busy||!active||mode!=='script'||stage>=S.length)return;
   if(typed<cur().length){shake();if(++spam>=8){spam=0;busy=true;await big('急かさないで','集中してるんだから',1500);busy=false;render()}return}
-  const g=gen;spam=0;extra=0;busy=true;const p=line('','p');p.innerHTML='<span class="u">blue@walker:~$ </span>';p.append(cur());
+  const g=gen;spam=0;extra=0;busy=true;SFX.enter();const p=line('','p');p.innerHTML='<span class="u">blue@walker:~$ </span>';p.append(cur());
   typed=0;render();await S[stage].run();if(g!==gen)return;line('');stage++;progress();
   if(stage>=S.length){await finale(g);return}
   busy=false;render()}
@@ -664,7 +689,7 @@ document.addEventListener('keydown',e=>{
     if(seq.endsWith('hayato')){seq='';autoplay();return}if(seq.endsWith('manju')){seq='';busy=true;manju().then(()=>{busy=false;render()});return}}
   hit()});
 cli.addEventListener('keydown',e=>{
-  if(e.isComposing||e.keyCode===229)return;
+  if(e.isComposing||e.keyCode===229)return;if(e.key==='Enter')SFX.enter();else if(e.key.length===1||e.key==='Backspace')SFX.key();
   if(e.key==='Tab'){e.preventDefault();if(mode==='free')complete();return}
   if(e.ctrlKey&&(e.key==='c'||e.key==='C')){e.preventDefault();if(mode!=='busy'){line(`${$('ps1').textContent}${cli.value}^C`,'d');cli.value=''}return}
   if(e.key==='ArrowUp'){e.preventDefault();if(hi>0){hi--;cli.value=hist[hi]}return}
@@ -676,7 +701,7 @@ let taps=[];$('title').addEventListener('pointerdown',e=>{e.stopPropagation();co
   if(taps.length>=5){taps=[];if((mode==='script'&&!busy)||mode==='done')toFree()}});
 if(window.visualViewport){const vv=visualViewport;const fit=()=>{term.style.bottom='auto';term.style.height=vv.height+'px'};vv.addEventListener('resize',fit)}
 
-async function begin(full){
+async function begin(full){SFX.init();
   const useGeo=$('geo').checked;store.set('bw-geo',useGeo?'1':'0');const gp=useGeo&&!HERE?askGeo():null;
   if(full){try{await document.documentElement.requestFullscreen()}catch(err){}}
   if(gp)gp.then(h=>{if(h){HERE=h;CITIES.here=['現在地付近',h.lat,h.lon]}});
@@ -687,6 +712,8 @@ async function begin(full){
   await lines([['blue@walker terminal v4.0','c'],[touch?'画面を連打して、準備ができたら ENTER。':'Type anything. Press ENTER when the command is ready.','d'],['','']],120);
   if(g!==gen)return;busy=false;t0=performance.now();render()}
 $('geo').checked=store.get('bw-geo')==='1';
+const sndBtn=$('snd');const sndUI=()=>{sndBtn.textContent=SFX.on?'SND ON':'SND OFF';sndBtn.setAttribute('aria-pressed',SFX.on)};sndUI();
+sndBtn.addEventListener('click',e=>{e.stopPropagation();SFX.on=!SFX.on;store.set('bw-snd',SFX.on?'1':'0');if(SFX.on)SFX.init();sndUI();if(mode==='free')cli.focus()});
 const startOn=()=>$('start').classList.contains('on');
 $('start').addEventListener('click',e=>{if(e.target.closest('label'))return;if(startOn())begin(true)});
 document.addEventListener('keydown',e=>{if(!startOn()||active)return;if(e.key===' '&&e.target.closest&&e.target.closest('label'))return;if(e.metaKey||e.ctrlKey||e.altKey||e.key==='Tab')return;e.preventDefault();begin(true)},true);

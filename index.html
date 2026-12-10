@@ -554,7 +554,10 @@ async function exec(s,g){
   case 'hack':if(a.join(' ')==='the planet'){line('惑星はスコープ外です。まずは明日の天気から。','y');return 0}
     if(stage>=S.length){begin(false);return 0}toScript();line('[*] resuming script ... 適当に打鍵してください','d');return 0;
   case 'exit':case 'logout':if(host!=='walker'){line('logout','d');line(`Connection to ${host} closed. 痕跡はすべて消去しました`,'d');host='walker';curFS=FS;cwd=homeCwd;setPs1();return 0}
-    if(root){root=false;line('logout','d');$('mode').textContent='pts/1 · interactive';setPs1();return 0}
+    if(root){root=false;line('logout','d');toScript();
+      if(stage<S.length)line('[*] resuming script ... 適当に打鍵してください','d');
+      else{mode='done';hint.textContent='';hint.classList.remove('ready');typedEl.textContent=''}
+      return 0}
     line('logout','d');await sleep(500);line('……別班に退職届という制度はありません。','r');return 1;
   case 'sudo':{if(/make me a sandwich/.test(a.join(' '))){line('Okay.','g');await sleep(400);line('……と思ったら饅頭でした。','r');return 0}
     if(root){line('root に sudo は要りません。','d');return 0}

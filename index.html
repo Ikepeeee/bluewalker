@@ -472,6 +472,15 @@ const HOSTS={
     '議事録':{ch:{'定例_第218回.txt':F('決定事項: 次回また話す')}}}}},
   'moon-base':{ip:'2001:db8:384:400::1',ping:[2500,2700],banner:'月面基地 第1ドーム（往復の遅延にご注意ください）',fs:{ch:{
     'log.txt':F('観測記録:\nうさぎ 1匹 確認。餅をついている模様。'),'earth_view.txt':F('地球は青かった。')}}},
+  'koan':{ip:'2001:db8:5ec::110',ping:[8,20],needRoot:true,banner:'警視庁 公安部 外事課 捜査資料サーバー（※このページの中だけの架空のサーバーです）',fs:{ch:{
+    'readme.txt':F('取扱注意。\n本サーバーの資料は、外部への持ち出しを禁ずる。\n\n— N'),
+    'targets.csv':F('管理番号,氏名,所属,状態,備考\nK-001,乃木 憂助,丸菱商事 エネルギー事業部,監視中,誤送金事案の関係者。memo参照\nK-002,ノゴーン・ベキ,テント,所在不明,K-001 と何らかの接点あり？\nK-003,ノコル,テント,監視中,資金の流れに関与\nK-004,黒須 駿,不明,要確認,K-001 と行動を共にすることが多い\nK-005,柚木 薫,医師,参考人,K-001 と親しい\nK-006,太田 梨歩,元・丸菱商事 財務部,要注意,ハッカーの可能性。memo参照\nK-007,██████,██,██,（黒塗り）'),
+    'memo':{ch:{
+      'K-001.txt':F('表の顔は、穏やかで少し頼りない商社マン。\nだが時折、まるで別人のような目をする。\n独り言が多い。……誰と話している？'),
+      'K-002.txt':F('K-001 の経歴と、妙に重なる点がある。\n顔立ちにも既視感。偶然か。'),
+      'K-004.txt':F('所属がどこにも見当たらない。\n存在しないことになっている部隊、という噂を思い出す。'),
+      'K-006.txt':F('このサーバーへの不正アクセスを確認。\n手口からして K-006 の可能性が高い。\n\n……まさか、今これを読んでいるのか？'),
+      'betsuhan.txt':F('調査ファイル「別班」\n存在を示す公式記録は、一切ない。\n手がかり：赤い饅頭。\n調査継続。')}}}}},
   'weather-sat':{ip:'2001:db8:36e::9',ping:[40,70],banner:'気象衛星 地上局',fs:{ch:{
     'tomorrow.forecast':{f:'',wx:true},'readme.txt':F('cat tomorrow.forecast で明日の予報を表示します。')}}}};
 let FS=mkFS(),cwd=[],hist=[],hi=0,vimTry=0,failed=0,host='walker',curFS=FS,homeCwd=[],code=0;
@@ -509,6 +518,7 @@ async function breach(h){const s=HOSTS[h];
   line(`ED25519 key fingerprint is SHA256:${fp()}.`,'d');
   await bar('handshake spoofing',700,'c');await bar('bypassing auth',900);
   if(h==='enemy-hq'){line('!! INTRUSION COUNTERMEASURE DETECTED','r');await dump(6,20);await bar('evading countermeasure',900,'r')}
+  if(h==='koan'){line('!! TRACE-BACK DETECTED — 逆探知されています','r');await dump(6,20);await bar('spoofing origin',900,'r');await bar('wiping access log',900,'r');line('[*] 痕跡を偽装しました（たぶん）','y')}
   await decrypt(`SESSION KEY: ${fp().slice(0,24)}`,700,'c');
   await big('ACCESS GRANTED',`${h} に侵入しました`,1200);
   homeCwd=cwd;host=h;curFS=s.fs;cwd=[];line(`Last login: ${new Date().toDateString()} from 2001:db8:36e::7`,'d');line(s.banner,'w');line('exit で手元の端末に戻ります','d');setPs1()}
@@ -655,11 +665,12 @@ async function exec(s,g){
     const city=(a[0].split('/')[1]||'tokyo').toLowerCase();if(!CITIES[city])line(`${city} は対象外なので東京を表示します`,'d');
     await showWx(city,false);line(stage<S.length?'……最初からこれでよかった。':'……最初からこれでよかったのでは。','y');return 0}
   case 'netmap':line('Scanning fictional network 2001:db8::/32 ...','d');
-    for(const [h,s] of Object.entries(HOSTS)){await sleep(220);line(`  ${s.ip.padEnd(22)} ${h.padEnd(14)} ${String(rnd(...s.ping)).padStart(5)}ms  ${s.needKey?'[要: 認証鍵]':'OPEN'}`,s.needKey?'r':'g')}
+    for(const [h,s] of Object.entries(HOSTS)){await sleep(220);line(`  ${s.ip.padEnd(22)} ${h.padEnd(14)} ${String(rnd(...s.ping)).padStart(5)}ms  ${s.needRoot?'[要: root]':s.needKey?'[要: 認証鍵]':'OPEN'}`,s.needKey||s.needRoot?'r':'g')}
     line('ssh <host> で侵入できます（すべて架空のサーバーです）','d');return 0;
   case 'ssh':{const h=(a[0]||'').replace(/^.*@/,'');if(!h){line('usage: ssh <host>　（netmap で一覧）','d');return 255}
     if(host!=='walker'){line('まず exit で手元の端末に戻ってください','r');return 255}
     if(!HOSTS[h]){line(`ssh: Could not resolve hostname ${h}: Name or service not known`,'r');line('  netmap で侵入先を探せます','d');return 255}
+    if(HOSTS[h].needRoot&&!root){line(`blue@${h}: Permission denied (publickey,keyboard-interactive).`,'r');line('  （権限が足りないようです）','d');return 255}
     if(HOSTS[h].needKey&&FS.ch.top_secret.lock){if(!root){line(`blue@${h}: Permission denied (publickey).`,'r');line('  鍵は top_secret/ のどこかにあるようです','d');return 255}
       line(`root@${h}: Permission denied (publickey).`,'r');await sleep(400);line('[*] 鍵なしで強行突破します（root）','y');await bar('forging credentials',1200,'r');await bar('overwhelming countermeasure',1200,'r')}
     await breach(h);return 0}

@@ -299,8 +299,8 @@ async function traceRoute(){
   const hopNames=['relay.reykjavik','gw.tallinn','node.baku','edge.ulaanbaatar','mx.montevideo','ix.nairobi','core.singapore','relay.lisbon','gw.anchorage','node.cairo','edge.lima','ix.helsinki','core.perth','relay.dakar','gw.oslo'];
   const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches,sc=reduce?.3:1;
   /* 最初はゆっくり、途中で止まって探し、制限時間ギリギリで一気にたどる */
-  const nSeg=path.length-1,slowN=Math.max(2,Math.round(nSeg*.45)),STALL=900*sc,dur=[],st=[0];
-  const fastN=nSeg-slowN;for(let i=0;i<nSeg;i++){const f=i<slowN?rnd(680,860):600-220*((i-slowN)/Math.max(1,fastN-1));dur.push(f*sc);st.push(st[i]+dur[i]+(i+1===slowN?STALL:0))}
+  const nSeg=path.length-1,slowN=Math.max(2,Math.round(nSeg*.35)),STALL=700*sc,dur=[],st=[0];
+  const fastN=nSeg-slowN;for(let i=0;i<nSeg;i++){const f=i<slowN?rnd(680,860):500-100*((i-slowN)/Math.max(1,fastN-1));dur.push(f*sc);st.push(st[i]+dur[i]+(i+1===slowN?STALL:0))}
   const TOTAL=st[nSeg],LIMIT=TOTAL/1000+3.4;
   const th=ov.querySelector('.th b'),tt=ov.querySelector('.tt'),tlog=ov.querySelector('.tlog'),logs=[];
   let cx=N[path[0]].x,cy=N[path[0]].y,z=1,done=false,doneAt=0;const start=performance.now();

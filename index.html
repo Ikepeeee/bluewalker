@@ -274,7 +274,7 @@ async function showWx(key,final){
 
 async function traceRoute(){
   const ov=document.createElement('div');ov.className='trace';
-  ov.innerHTML='<canvas></canvas><div class="th">TRACING UPLINK ROUTE<b></b></div><div class="tt">00:59.00</div><div class="tlog"></div><div class="tdone"><div class="a">TARGET LOCATED</div><div class="b">SERVER ADDRESS&nbsp;&nbsp;203.0.113.42</div></div>';
+  ov.innerHTML='<canvas></canvas><div class="th">TRACING UPLINK ROUTE<b></b></div><div class="tt">00:59.00</div><div class="tlog"></div><div class="tdone"><div class="a">TARGET LOCATED</div><div class="b">SERVER ADDRESS&nbsp;&nbsp;2001:db8:36e::42</div></div>';
   term.appendChild(ov);const cv=ov.querySelector('canvas'),ctx=cv.getContext('2d');
   const dpr=Math.min(2,window.devicePixelRatio||1),W=ov.clientWidth,H=ov.clientHeight;cv.width=W*dpr;cv.height=H*dpr;
   const C=W>700?12:8,R=W>700?8:11,N=[];
@@ -352,9 +352,9 @@ function askGeo(){return new Promise(res=>{if(!navigator.geolocation)return res(
 const proxies=['Reykjavik','Tallinn','Baku','localhost','Ulaanbaatar','Montevideo','Nairobi'];
 const fp=()=>Array.from({length:43},()=>pick('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/')).join('');
 const S=[
- {cmd:'ssh -p 4422 ghost@203.0.113.7 -o ProxyJump=relay1,relay2,relay3',run:async()=>{
-   await lines([["The authenticity of host '203.0.113.7 (203.0.113.7)' can't be established.",'d'],[`ED25519 key fingerprint is SHA256:${fp()}.`,'d'],
-     ['Are you sure you want to continue connecting (yes/no/[fingerprint])? yes','d'],["Warning: Permanently added '203.0.113.7' (ED25519) to the list of known hosts.",'d']],140);
+ {cmd:'ssh -6 -p 4422 ghost@2001:db8:36e::7 -J relay1,relay2,relay3',run:async()=>{
+   await lines([["The authenticity of host '[2001:db8:36e::7]:4422 ([2001:db8:36e::7]:4422)' can't be established.",'d'],[`ED25519 key fingerprint is SHA256:${fp()}.`,'d'],
+     ['Are you sure you want to continue connecting (yes/no/[fingerprint])? yes','d'],["Warning: Permanently added '[2001:db8:36e::7]:4422' (ED25519) to the list of known hosts.",'d']],140);
    for(const [i,p] of proxies.entries()){line(p==='localhost'?`  hop ${i+1}/7  → localhost       0ms  OK  (自分自身を経由)`:`  hop ${i+1}/7  → ${p.padEnd(13)} ${rnd(40,320)}ms  OK`,'g');await sleep(90)}
    line('7か国のサーバーを経由して接続（逆探知: 不可能）','jp')}},
  {cmd:'./bypass --firewall --layers 1-9 --silent',run:async()=>{
@@ -450,17 +450,17 @@ function mkFS(){return{ch:{
     'enemy_hq.key':F('-----BEGIN FAKE KEY-----\nbm90IGEgcmVhbCBrZXkgOik=\n-----END FAKE KEY-----\n（この鍵があると enemy-hq に ssh できます）'),
     'deeper':{lock:/^(hare|kumori|ame|yuki)$/i,ch:{'final.txt':F('最深部の機密:\nここまで来たあなたは、たぶん暇です。\n明日の天気を見て、早めに寝ましょう。\n\n> curl wttr.in')}}}}}}}
 const HOSTS={
-  'enemy-hq':{ip:'10.66.6.1',ping:[80,140],needKey:true,banner:'敵組織 本部サーバー — 関係者以外の接続を固く禁ず',fs:{ch:{
+  'enemy-hq':{ip:'2001:db8:bad::1',ping:[80,140],needKey:true,banner:'敵組織 本部サーバー — 関係者以外の接続を固く禁ず',fs:{ch:{
     'readme.txt':F('侵入者へ。\nここには何もない。本当に何もない。帰れ。'),'members.csv':F('name,role\n██████,BOSS\n████,???\n※こちらも全員黒塗りでした'),
     'plan.txt':F('最終計画:\n明日決行。\n※ただし雨天中止'),'defense':{ch:{'aa_missiles.txt':F('対空兵器: 2機\nステータス: 無効化済み（あなたが今やりました）')}}}}},
-  'bakery-pos':{ip:'192.168.0.42',ping:[3,9],banner:'駅前ベーカリー レジ端末 v1.2',fs:{ch:{
+  'bakery-pos':{ip:'2001:db8:bake::42',ping:[3,9],banner:'駅前ベーカリー レジ端末 v1.2',fs:{ch:{
     'sales_today.csv':F('item,count\nメロンパン,12\nあんぱん,8\nカレーパン,売り切れ'),'secret_recipe.txt':F('門外不出のレシピ:\n隠し味は、愛情。')}}},
-  'kaisha-files':{ip:'172.16.3.7',ping:[12,30],banner:'社内ファイルサーバー（共有フォルダ）',fs:{ch:{
+  'kaisha-files':{ip:'2001:db8:c0:ffee::7',ping:[12,30],banner:'社内ファイルサーバー（共有フォルダ）',fs:{ch:{
     '稟議書_最終_最新_v3(2).xlsx':F('ステータス: 承認待ち（3年目）\n押印: □課長 □部長 □役員'),'有給申請.txt':F('申請日: 12/24\n結果: 却下'),
     '議事録':{ch:{'定例_第218回.txt':F('決定事項: 次回また話す')}}}}},
-  'moon-base':{ip:'384.400.0.1',ping:[2500,2700],banner:'月面基地 第1ドーム（往復の遅延にご注意ください）',fs:{ch:{
+  'moon-base':{ip:'2001:db8:384:400::1',ping:[2500,2700],banner:'月面基地 第1ドーム（往復の遅延にご注意ください）',fs:{ch:{
     'log.txt':F('観測記録:\nうさぎ 1匹 確認。餅をついている模様。'),'earth_view.txt':F('地球は青かった。')}}},
-  'weather-sat':{ip:'35.0.0.9',ping:[40,70],banner:'気象衛星 地上局',fs:{ch:{
+  'weather-sat':{ip:'2001:db8:36e::9',ping:[40,70],banner:'気象衛星 地上局',fs:{ch:{
     'tomorrow.forecast':{f:'',wx:true},'readme.txt':F('cat tomorrow.forecast で明日の予報を表示します。')}}}};
 let FS=mkFS(),cwd=[],hist=[],hi=0,vimTry=0,failed=0,host='walker',curFS=FS,homeCwd=[],code=0;
 const pathStr=p=>'~'+(p.length?'/'+p.join('/'):'');
@@ -499,7 +499,7 @@ async function breach(h){const s=HOSTS[h];
   if(h==='enemy-hq'){line('!! INTRUSION COUNTERMEASURE DETECTED','r');await dump(6,20);await bar('evading countermeasure',900,'r')}
   await decrypt(`SESSION KEY: ${fp().slice(0,24)}`,700,'c');
   await big('ACCESS GRANTED',`${h} に侵入しました`,1200);
-  homeCwd=cwd;host=h;curFS=s.fs;cwd=[];line(`Last login: ${new Date().toDateString()} from 203.0.113.7`,'d');line(s.banner,'w');line('exit で手元の端末に戻ります','d');setPs1()}
+  homeCwd=cwd;host=h;curFS=s.fs;cwd=[];line(`Last login: ${new Date().toDateString()} from 2001:db8:36e::7`,'d');line(s.banner,'w');line('exit で手元の端末に戻ります','d');setPs1()}
 function lsLong(n,all){const ent=Object.entries(n.ch).filter(([k])=>all||!k.startsWith('.'));
   const rows=(all?[['.',{ch:1}],['..',{ch:1}]]:[]).concat(ent);line(`total ${rows.length*4}`);
   for(const [k,v] of rows){const perm=v.ch?(v.lock?'d---------':'drwxr-x---'):(k.startsWith('.')?'-rw-------':'-rw-r--r--');
@@ -642,8 +642,8 @@ async function exec(s,g){
     if(satDown){line('curl: (7) GEO-36E が停止中のため、予報を取得できません','r');line('  （systemctl start geo-36e で再開できます）','d');return 7}
     const city=(a[0].split('/')[1]||'tokyo').toLowerCase();if(!CITIES[city])line(`${city} は対象外なので東京を表示します`,'d');
     await showWx(city,false);line(stage<S.length?'……最初からこれでよかった。':'……最初からこれでよかったのでは。','y');return 0}
-  case 'netmap':line('Scanning fictional network 10.66.0.0/16 ...','d');
-    for(const [h,s] of Object.entries(HOSTS)){await sleep(220);line(`  ${s.ip.padEnd(15)} ${h.padEnd(14)} ${String(rnd(...s.ping)).padStart(5)}ms  ${s.needKey?'[要: 認証鍵]':'OPEN'}`,s.needKey?'r':'g')}
+  case 'netmap':line('Scanning fictional network 2001:db8::/32 ...','d');
+    for(const [h,s] of Object.entries(HOSTS)){await sleep(220);line(`  ${s.ip.padEnd(22)} ${h.padEnd(14)} ${String(rnd(...s.ping)).padStart(5)}ms  ${s.needKey?'[要: 認証鍵]':'OPEN'}`,s.needKey?'r':'g')}
     line('ssh <host> で侵入できます（すべて架空のサーバーです）','d');return 0;
   case 'ssh':{const h=(a[0]||'').replace(/^.*@/,'');if(!h){line('usage: ssh <host>　（netmap で一覧）','d');return 255}
     if(host!=='walker'){line('まず exit で手元の端末に戻ってください','r');return 255}
@@ -651,14 +651,14 @@ async function exec(s,g){
     if(HOSTS[h].needKey&&FS.ch.top_secret.lock){if(!root){line(`blue@${h}: Permission denied (publickey).`,'r');line('  鍵は top_secret/ のどこかにあるようです','d');return 255}
       line(`root@${h}: Permission denied (publickey).`,'r');await sleep(400);line('[*] 鍵なしで強行突破します（root）','y');await bar('forging credentials',1200,'r');await bar('overwhelming countermeasure',1200,'r')}
     await breach(h);return 0}
-  case 'ping':{const h=a.filter((x,i)=>!x.startsWith('-')&&!/^-[cwi]$/.test(a[i-1]||'')).pop();const s=HOSTS[h]||(h==='localhost'?{ip:'127.0.0.1',ping:[0,1]}:null);
-    if(!s){line(`ping: ${h||''}: Name or service not known`,'r');return 2}line(`PING ${h} (${s.ip}) 56(84) bytes of data.`);
+  case 'ping':{const h=a.filter((x,i)=>!x.startsWith('-')&&!/^-[cwi]$/.test(a[i-1]||'')).pop();const s=HOSTS[h]||(h==='localhost'?{ip:'::1',ping:[0,1]}:null);
+    if(!s){line(`ping: ${h||''}: Name or service not known`,'r');return 2}line(`PING ${h}(${s.ip}) 56 data bytes`);
     const ts=[];for(let i=1;i<=4;i++){const t=rnd(...s.ping)+Math.random();ts.push(t);await sleep(Math.min(t,900));line(`64 bytes from ${s.ip}: icmp_seq=${i} ttl=64 time=${t.toFixed(1)} ms`);if(g!==gen)return 0}
     line(`--- ${h} ping statistics ---`);line(`4 packets transmitted, 4 received, 0% packet loss`);
     line(`rtt min/avg/max = ${Math.min(...ts).toFixed(1)}/${(ts.reduce((x,y)=>x+y)/4).toFixed(1)}/${Math.max(...ts).toFixed(1)} ms`);if(h==='moon-base')line('（月まで往復 約2.5秒。光の速さでもこれです）','d');return 0}
-  case 'traceroute':{const h=a[0];if(!HOSTS[h]){line(`traceroute: unknown host ${h||''}`,'r');return 1}line(`traceroute to ${h} (${HOSTS[h].ip}), 30 hops max, 60 byte packets`);
-    const hops=h==='moon-base'?['router.home (192.168.0.1)','* * *','isp-tokyo.example (198.51.100.1)','stratosphere-relay.example (198.51.100.77)','iss-gateway.orbit (400km)','* * *','rabbit-mochi.moon (384.400.0.254)','moon-base (384.400.0.1)']
-      :['router.home (192.168.0.1)','* * *','beppan-relay.example (198.51.100.9)',`${h} (${HOSTS[h].ip})`];
+  case 'traceroute':{const h=a[0];if(!HOSTS[h]){line(`traceroute: unknown host ${h||''}`,'r');return 1}line(`traceroute to ${h} (${HOSTS[h].ip}), 30 hops max, 80 byte packets`);
+    const hops=h==='moon-base'?['router.home (2001:db8:1::1)','* * *','isp-tokyo.example (2001:db8:10::1)','stratosphere-relay.example (2001:db8:5:7::77)','iss-gateway.orbit (2001:db8:400::1)','* * *','rabbit-mochi.moon (2001:db8:384:400::fe)','moon-base (2001:db8:384:400::1)']
+      :['router.home (2001:db8:1::1)','* * *','beppan-relay.example (2001:db8:be::9)',`${h} (${HOSTS[h].ip})`];
     for(const [i,x] of hops.entries()){await sleep(260);line(`${String(i+1).padStart(2)}  ${x}${x.startsWith('*')?'':`  ${(rnd(...HOSTS[h].ping)*(i+1)/hops.length).toFixed(3)} ms`}`)}return 0}
   case 'git':{if(a[0]!=='blame'){line('fatal: not a git repository (or any of the parent directories): .git','r');return 128}
     const n=node(resolve(a[1]||''));if(!a[1]||!n||n.ch||!n.f){line(`fatal: no such path '${a[1]||''}' in HEAD`,'r');return 128}

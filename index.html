@@ -451,6 +451,12 @@ async function autoplay(){
 const F=t=>({f:t});
 function mkFS(){return{ch:{
   'readme.txt':F('ようこそ、blue@walker。\nこの端末の top_secret/ は別班員専用です。\n周辺のサーバーは netmap で探せます。\n使えるコマンドは help で確認できます。'),
+  '.ssh':{perm:'drwx------',ch:{
+    'config':Object.assign(F('Host enemy-hq\n    HostName 2001:db8:bad::1\n    User ghost\n    # IdentityFile ~/top_secret/enemy_hq.key   # 置きっぱなし禁止。毎回 -i で指定すること\n\nHost weather-sat\n    HostName 2001:db8:36e::9\n    User ghost\n\nHost *\n    AddressFamily inet6\n    ServerAliveInterval 30\n    ForwardAgent no'),{perm:'-rw-------'}),
+    'known_hosts':Object.assign(F('|1|q8Zr0bN3uV1kT6xHf2yWcLm9pQo=|Vt3sX0aJ8nE5rGk1yZpQ2uHcLwM= ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKb36eGeo36eWeAtHeRsAt0nLy0nLyWeAtHeR\n|1|Bk2aH7mN4pQ9tR1sV6wX3yZ0cE8=|J5dF2gK9lP4oI7uY1tR6eW3qA0z= ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBakeryP0sMeL0nPanAnPanCurryPanTsubuAn\n|1|Mn7bV4cX1zL8kJ5hG2fD9sA6pO3=|Qw2eR5tY8uI1oP4aS7dF0gH3jK6= ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIM00nBaseRtt2p5sEc0ndsDelayIsNormaL0L'),{perm:'-rw-------'}),
+    'id_ed25519':Object.assign(F('-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW\nQyNTUxOQAAACBUaGlzIGlzIGEgZmFrZSBrZXkuIE5vdGhpbmcgaGVyZS4AAAAAAAAAAAAA\n-----END OPENSSH PRIVATE KEY-----'),{perm:'-rw-------'}),
+    'id_ed25519.pub':F('ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFRoaXMgaXMgYSBmYWtlIGtleS4gTm90aGluZyBoZXJlLg blue@walker'),
+    'authorized_keys':Object.assign(F('ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFRoaXMgaXMgYSBmYWtlIGtleS4gTm90aGluZyBoZXJlLg blue@walker'),{perm:'-rw-------'})}},
   '.bash_history':F('cd ~\nvim notes/memo.txt\nunlock top_secret ****-manju\n# 前半は、置かれる饅頭の色をローマ字で\nrm -rf /   # ……やめとこ\ncurl wttr.in'),
   'wish.db':F('ÿØ¤▒▒%#@x0F▓░▒ (暗号化されています。decrypt wish.db を試してください)'),
   'notes':{ch:{'memo.txt':F('饅頭が置かれたら緊急招集。\n色は……言わなくてもわかるな。'),'todo.txt':F('- 栄養ドリンクを買う\n- リンゴを買う\n- 静止衛星の正体を調べる（最重要）')}},
@@ -523,8 +529,8 @@ async function breach(h){const s=HOSTS[h];
   await big('ACCESS GRANTED',`${h} に侵入しました`,1200);
   homeCwd=cwd;host=h;curFS=s.fs;cwd=[];line(`Last login: ${new Date().toDateString()} from 2001:db8:36e::7`,'d');line(s.banner,'w');line('exit で手元の端末に戻ります','d');setPs1()}
 function lsLong(n,all){const ent=Object.entries(n.ch).filter(([k])=>all||!k.startsWith('.'));
-  const rows=(all?[['.',{ch:1}],['..',{ch:1}]]:[]).concat(ent);line(`total ${rows.length*4}`);
-  for(const [k,v] of rows){const perm=v.ch?(v.lock?'d---------':'drwxr-x---'):(k.startsWith('.')?'-rw-------':'-rw-r--r--');
+  const rows=(all?[['.',{ch:1,perm:n.perm}],['..',{ch:1}]]:[]).concat(ent);line(`total ${rows.length*4}`);
+  for(const [k,v] of rows){const perm=v.perm||(v.ch?(v.lock?'d---------':'drwxr-x---'):(k.startsWith('.')?'-rw-------':'-rw-r--r--'));
     const size=v.ch?4096:Math.max(42,(v.f||'').length*3);const d=line(`${perm}  1 blue beppan ${String(size).padStart(5)} Jul 16 21:00 `);
     const sp=document.createElement('span');sp.className=v.ch?(v.lock?'dir lock':'dir'):'';sp.textContent=k+(v.lock?'  (LOCKED)':'');d.append(sp)}}
 const HELP=[['ls [-la] [dir]','ファイル一覧'],['cd <dir> / cat <file>','移動 / 中身を表示'],['pwd whoami date ps uname','いつものやつ'],

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Blue@walker ハッキング体験</title>
-<meta name="claude:search" content="ドラマ風の天才ハッカー気分を味わえるハッキングシミュレーター。キーボードや画面を適当に連打するとそれらしいコマンドが次々に入力され、Enterで派手な演出とともに実行される。高速で打つと覚醒モードになる。隠し操作で入れる対話シェルでは偽のLinuxシェルで架空のトップシークレットを解錠したり架空のサーバーに侵入したりできる。最後はデータの経路をたどる網目状の演出のあと、苦労して突破した先のコンソールに明日の天気予報が大きく表示されるだけというオチで、Xにシェアできる。hackertyperの系譜にあるターミナル演出で、実際の攻撃は一切行わない。">
+<meta name="claude:search" content="ドラマ風の天才ハッカー気分を味わえるハッキングシミュレーター。キーボードや画面を適当に連打するとそれらしいコマンドが次々に入力され、Enterで派手な演出とともに実行される。高速で打つと覚醒モードになる。隠し操作で入れる対話シェルでは偽のLinuxシェルで架空のトップシークレットを解錠したり架空のサーバーに侵入したりできる。最後は衛星への経路をたどる網目状の演出と衛星カメラのズームのあと、苦労して突破した先のコンソールに明日の天気予報が大きく表示されるだけというオチで、Xにシェアできる。hackertyperの系譜にあるターミナル演出で、実際の攻撃は一切行わない。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&display=swap" rel="stylesheet">
 <style>
@@ -36,6 +36,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offse
 .b1{background:var(--blue);color:#fff;border:0;padding:12px 28px;border-radius:4px;font-weight:700;box-shadow:0 0 24px #2f7bff88}
 .b2{background:transparent;color:var(--ink);border:1px solid #2a4570;padding:12px 22px;border-radius:4px}
 .fine{font-size:13px;color:var(--dim);max-width:36em;margin:0}
+.geo{display:flex;gap:8px;align-items:center;font-size:14px;color:#a9c4ea;cursor:pointer;min-height:44px}.geo input{width:18px;height:18px;accent-color:var(--blue)}
 </style>
 <section id="start" class="on">
   <div class="logo">Blue<span>@</span>walker</div>
@@ -44,6 +45,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offse
     <button class="b1" id="goFull">全画面で開始</button>
     <button class="b2" id="goWin">このまま開始</button>
   </div>
+  <label class="geo"><input type="checkbox" id="geo"> 位置情報を使い、あなたの街の上空から演出する（任意）</label>
   <p class="fine">非公式のファンメイドです。表示はすべて演出で、実際のスキャンや侵入は一切行いません（天気予報の取得だけは通信します）。</p>
 </section>
 
@@ -97,6 +99,18 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offse
 .tdone.on{display:block;animation:wxin .4s}
 .tdone .a{font-size:clamp(28px,6vw,56px);font-weight:800;color:#a8ffc4;text-shadow:0 0 22px #3dff88}
 .tdone .b{margin-top:10px;display:inline-block;border:2px solid var(--cyan);padding:6px 18px;color:#fff;background:#06203fcc;box-shadow:0 0 18px #5ee0ff88;font-weight:700}
+.sat{position:absolute;inset:0;z-index:8;background:#000;overflow:hidden}
+.sat canvas{position:absolute;inset:0;width:100%;height:100%}
+.sat .hud2{position:absolute;inset:0;pointer-events:none;color:#d9f2ff;text-shadow:0 0 6px #000,0 0 2px #000}
+.sat .tl{position:absolute;left:16px;top:14px;font-weight:800;letter-spacing:.06em}.sat .tl b{color:var(--red)}
+.sat .tr{position:absolute;right:16px;top:14px;text-align:right;font-variant-numeric:tabular-nums}
+.sat .cross{position:absolute;left:50%;top:50%;width:120px;height:120px;transform:translate(-50%,-50%);border:1px solid #ffffffaa;border-radius:50%}
+.sat .cross::before,.sat .cross::after{content:"";position:absolute;background:#ffffffaa}.sat .cross::before{left:50%;top:-30px;bottom:-30px;width:1px}.sat .cross::after{top:50%;left:-30px;right:-30px;height:1px}
+.sat .attr{position:absolute;right:8px;bottom:6px;font-size:11px;color:#fff;opacity:.85;text-shadow:0 0 3px #000;pointer-events:auto}.sat .attr a{color:#fff}
+.sat .cloud{position:absolute;inset:-20%;opacity:0;transition:opacity 1.6s;background:radial-gradient(closest-side at 30% 40%,#fff,#fff0),radial-gradient(closest-side at 65% 55%,#f4f7fa,#f4f7fa00),radial-gradient(closest-side at 45% 75%,#eef2f6,#eef2f600),radial-gradient(closest-side at 75% 25%,#fff,#fff0),#e9eef3}
+.sat .cloud.on{opacity:1}
+.sat .msg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;color:#1b2a3a;font-weight:800;font-size:clamp(22px,4.5vw,44px);opacity:0;transition:opacity .6s;width:90%}
+.sat .msg.on{opacity:1}.sat .msg small{display:block;font-size:clamp(13px,1.8vw,17px);font-weight:500;color:#4b5d70;margin-top:8px}
 #term.dark #out,#term.dark .prompt,#term.dark .hud{visibility:hidden}
 .drop{position:absolute;top:-30px;width:1px;height:22px;background:linear-gradient(#5ee0ff00,#5ee0ffcc);pointer-events:none;animation:fall linear infinite;z-index:4}
 @keyframes fall{to{transform:translateY(110vh)}}
@@ -230,7 +244,7 @@ async function showWx(key,final){
 
 async function traceRoute(){
   const ov=document.createElement('div');ov.className='trace';
-  ov.innerHTML='<canvas></canvas><div class="th">TRACING DATA ROUTE<b></b></div><div class="tt">00:59.00</div><div class="tlog"></div><div class="tdone"><div class="a">TARGET LOCATED</div><div class="b">SERVER ADDRESS&nbsp;&nbsp;203.0.113.42</div></div>';
+  ov.innerHTML='<canvas></canvas><div class="th">TRACING UPLINK ROUTE<b></b></div><div class="tt">00:59.00</div><div class="tlog"></div><div class="tdone"><div class="a">TARGET LOCATED</div><div class="b">SERVER ADDRESS&nbsp;&nbsp;203.0.113.42</div></div>';
   term.appendChild(ov);const cv=ov.querySelector('canvas'),ctx=cv.getContext('2d');
   const dpr=Math.min(2,window.devicePixelRatio||1),W=ov.clientWidth,H=ov.clientHeight;cv.width=W*dpr;cv.height=H*dpr;
   const C=W>700?12:8,R=W>700?8:11,N=[];
@@ -246,7 +260,7 @@ async function traceRoute(){
   const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;const SEG=reduce?120:420;
   const th=ov.querySelector('.th b'),tt=ov.querySelector('.tt'),tlog=ov.querySelector('.tlog'),logs=[];
   let cx=N[path[0]].x,cy=N[path[0]].y,z=1,done=false,doneAt=0;const start=performance.now();
-  await new Promise(res=>{
+  return await new Promise(res=>{
     function frame(now){
       const el=Math.max(0,now-start),seg=Math.min(path.length-1,Math.floor(el/SEG)),k=done?1:Math.min(1,(el-seg*SEG)/SEG);
       const a=N[path[seg]],b=N[path[Math.min(seg+1,path.length-1)]];const hx=a.x+(b.x-a.x)*k,hy=a.y+(b.y-a.y)*k;
@@ -270,6 +284,37 @@ async function traceRoute(){
       if(done&&now-doneAt>1800){ov.remove();res(path.length-1);return}
       requestAnimationFrame(frame)}
     requestAnimationFrame(frame)})}
+
+/* ---------- 衛星カメラ（Sentinel-2 cloudless / EOX, CC BY 4.0） ---------- */
+let HERE=null;
+const TILE='https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg';
+const tileImgs=new Map();
+function tileImg(z,x,y){const k=z+'/'+x+'/'+y;let i=tileImgs.get(k);if(!i){i=new Image();i.src=TILE.replace('{z}',z).replace('{x}',x).replace('{y}',y);tileImgs.set(k,i)}return i}
+function tilesOk(){return new Promise(res=>{const i=new Image();const t=setTimeout(()=>res(false),2500);i.onload=()=>{clearTimeout(t);res(true)};i.onerror=()=>{clearTimeout(t);res(false)};i.src=TILE.replace('{z}',2).replace('{x}',3).replace('{y}',1)})}
+const merc=(lat,lon,z)=>{const n=256*2**z,r=lat*Math.PI/180;return[(lon+180)/360*n,(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n]};
+async function satcam(key){
+  if(!await tilesOk())return false;
+  const [name,lat,lon]=CITIES[key]||CITIES.tokyo;
+  const ov=document.createElement('div');ov.className='sat';
+  ov.innerHTML='<canvas></canvas><div class="hud2"><div class="tl">SAT-CAM ▸ GEO-36E <b>● LIVE</b></div><div class="tr"><div class="zm"></div><div class="tg"></div></div><div class="cross"></div></div><div class="cloud"></div><div class="msg"></div><div class="attr">Sentinel-2 cloudless - <a href="https://s2maps.eu" target="_blank" rel="noopener">https://s2maps.eu</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 &amp; 2017)</div>';
+  term.appendChild(ov);const cv=ov.querySelector('canvas'),ctx=cv.getContext('2d');
+  const dpr=Math.min(2,window.devicePixelRatio||1),W=ov.clientWidth,H=ov.clientHeight;cv.width=W*dpr;cv.height=H*dpr;
+  ov.querySelector('.tg').textContent=`TARGET: ${name}上空`;const zm=ov.querySelector('.zm');
+  const Z0=3,Z1=12,reduce=matchMedia('(prefers-reduced-motion:reduce)').matches,DUR=reduce?800:5200;
+  for(let z=Z0;z<=Z1;z++){const [cx,cy]=merc(lat,lon,z);for(let dx=-2;dx<=2;dx++)for(let dy=-2;dy<=2;dy++)tileImg(z,Math.floor(cx/256)+dx,Math.floor(cy/256)+dy)}
+  function draw(zf){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#02060c';ctx.fillRect(0,0,W,H);
+    const top=Math.min(Z1,Math.floor(zf));for(const L of [Math.max(Z0,top-1),top]){const sc=2**(zf-L),ts=256*sc,[cx,cy]=merc(lat,lon,L);
+      const ox=W/2-cx*sc,oy=H/2-cy*sc,n=2**L,x0=Math.floor(-ox/ts),x1=Math.floor((W-ox)/ts),y0=Math.max(0,Math.floor(-oy/ts)),y1=Math.min(n-1,Math.floor((H-oy)/ts));
+      for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const im=tileImg(L,((x%n)+n)%n,y);if(im.complete&&im.naturalWidth)ctx.drawImage(im,ox+x*ts,oy+y*ts,ts+1,ts+1)}}
+    zm.textContent=`ZOOM ×${Math.round(2**(zf-Z0)).toLocaleString()}`}
+  const t0=performance.now();
+  await new Promise(res=>{function f(now){const k=Math.min(1,Math.max(0,now-t0)/DUR);const e=k<.5?2*k*k:1-(-2*k+2)**2/2;draw(Z0+(Z1-Z0)*e);
+    if(k<1)requestAnimationFrame(f);else res()}requestAnimationFrame(f)});
+  await sleep(500);ov.querySelector('.cloud').classList.add('on');await sleep(1700);
+  const m=ov.querySelector('.msg');m.textContent='雲が厚く、地表を確認できません';const sm=document.createElement('small');sm.textContent='……では、明日は？';m.append(sm);m.classList.add('on');
+  await sleep(2200);ov.remove();return true}
+function askGeo(){return new Promise(res=>{if(!navigator.geolocation)return res(null);
+  navigator.geolocation.getCurrentPosition(p=>{const f=(v,d)=>Math.round((v+(Math.random()-.5)*d)*100)/100;res({lat:f(p.coords.latitude,.03),lon:f(p.coords.longitude,.036)})},()=>res(null),{timeout:8000,maximumAge:600000})})}
 /* ---------- 台本モード ---------- */
 const proxies=['Reykjavik','Tallinn','Baku','localhost','Ulaanbaatar','Montevideo','Nairobi'];
 const fp=()=>Array.from({length:43},()=>pick('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/')).join('');
@@ -301,15 +346,21 @@ const S=[
    line('Enemy hackers detected: 10','r');await sleep(200);
    for(let i=10;i>0;i--){$('en').textContent=i-1;line(`  [${String(11-i).padStart(2,'0')}/10] enemy_${String(11-i).padStart(2,'0')} ... ${pick(['kernel panic','disconnected','rage quit','typing too slow','went home','forgot password','segfault (core dumped)'])}`,'g');await sleep(160)}
    line('敵ハッカー10人を撃退','jp')}},
- {cmd:'locate --target "TOP_SECRET" --triangulate',run:async()=>{
-   await spin('triangulating signal',1400,`lat ${(rnd(0,89)+Math.random()).toFixed(4)} lon ${(rnd(0,179)+Math.random()).toFixed(4)}`);
-   line('TARGET FOUND: ~/wish.db (1.2 KB)','w');line('機密の在りかを特定','jp')}},
- {cmd:'extract wish.db --decrypt --override-all',run:async()=>{
-   await bar('extracting wish.db',1400);await bar('decrypting',1100,'c');
-   line('Decrypted: 最重要機密 ██████████（閲覧には最終コマンドが必要）','w');line('機密ファイルを入手','jp')}},
+ {cmd:'locate --target SATELLITE --orbit GEO --triangulate',run:async()=>{
+   await spin('triangulating uplink signal',1300,'locked');
+   await lines([['1 36001U 26089A   26344.50000000  .00000012  00000-0  00000-0 0  9991','d'],['2 36001   0.0312  87.4521 0002113 271.0234  88.9412  1.00271234  4127','d']],200);
+   line('TARGET FOUND: 静止衛星 GEO-36E（高度 35,786 km）','w');line('敵組織の通信衛星を特定','jp')}},
+ {cmd:'uplink --hijack GEO-36E --cam ON --key ~/top_secret/geo36e.key',run:async()=>{
+   await bar('uplink handshake',1000,'c');await bar('downlink 9600bps',1300);
+   line('Receiving image from GEO-36E ...','d');
+   for(let r=0;r<6;r++){line(Array.from({length:44},()=>pick(['▓','█','█','█','▒','▓'])).join(''),'w');await sleep(120)}
+   line('IMAGE RECEIVED: 雲で真っ白です','y');line('衛星のカメラを掌握（ただし曇り）','jp')}},
  {cmd:'open TOP_SECRET --display MAX',run:async()=>{
-   line('[*] injecting tracer ... 送信データが辿ったルートを逆探知します','d');await sleep(400);
-   const hops=await traceRoute();line(`Route traced: ${hops} hops → 203.0.113.42`,'g');await big('ACCESS GRANTED','すべての防壁を突破しました',1600)}}
+   line('[*] injecting tracer ... 衛星への制御ルートを逆探知します','d');await sleep(400);
+   const hops=await traceRoute();line(`Route traced: ${hops} hops → GEO-36E`,'g');
+   const key=store.get('bw-city')||(HERE?'here':'tokyo');
+   if(await satcam(key))line('衛星カメラ: 雲が厚く、地表を確認できず','d');
+   await big('ACCESS GRANTED','衛星の制御を奪取しました',1600)}}
 ];
 
 let stage=0,typed=0,busy=false,keys=0,active=false,mode='script',auto=false,seq='',spam=0,gen=0,extra=0;
@@ -335,8 +386,11 @@ async function enter(){if(busy||!active||mode!=='script'||stage>=S.length)return
 async function finale(g){
   auto=false;clearSec=(performance.now()-t0)/1000;awake=false;term.classList.remove('awake');
   await lines([['================================================','c'],['  CLASSIFIED PAYLOAD UNLOCKED','w'],['================================================','c']],120);
-  line('国家機密（？）を開封します','jp');await sleep(500);
-  await showWx(store.get('bw-city')||'tokyo',true);if(g!==gen)return;
+  const key=store.get('bw-city')||(HERE?'here':'tokyo');const w=await getWx(CITIES[key]?key:'tokyo');if(g!==gen)return;
+  line('衛星の正体を照合中 ...','d');await sleep(600);
+  await decrypt('GEO-36E の正体: 気象衛星',1100);await sleep(300);
+  line('衛星からの最後のメッセージ:','d');await decrypt(w.pop>=40?'「明日は、傘を持て」':'「明日、傘はいらない」',1300,'y');await sleep(500);
+  await showWx(key,true);if(g!==gen)return;
   line(touch?'# hint: tap [Blue@walker] x5 → interactive shell':'# hint: [F] x5 → interactive shell','d');busy=false;mode='done';hint.textContent='';hint.classList.remove('ready');typedEl.textContent=''}
 async function autoplay(){
   if(auto||mode!=='script'||stage>=S.length)return;auto=true;const g=gen;line('>> AI相棒が操縦を引き継ぎました（何かキーを押すと解除）','c');
@@ -351,9 +405,10 @@ function mkFS(){return{ch:{
   'readme.txt':F('ようこそ、Blue@walker。\nこの端末の top_secret/ は別班員専用です。\n周辺のサーバーは netmap で探せます。\n使えるコマンドは help で確認できます。'),
   '.bash_history':F('cd ~\nvim notes/memo.txt\nunlock top_secret ****-manju\n# 前半は、置かれる饅頭の色をローマ字で\nrm -rf /   # ……やめとこ\ncurl wttr.in'),
   'wish.db':F('ÿØ¤▒▒%#@x0F▓░▒ (暗号化されています。decrypt wish.db を試してください)'),
-  'notes':{ch:{'memo.txt':F('饅頭が置かれたら緊急招集。\n色は……言わなくてもわかるな。'),'todo.txt':F('- 栄養ドリンクを買う\n- リンゴを買う\n- 明日の天気を調べる（最重要）')}},
+  'notes':{ch:{'memo.txt':F('饅頭が置かれたら緊急招集。\n色は……言わなくてもわかるな。'),'todo.txt':F('- 栄養ドリンクを買う\n- リンゴを買う\n- 静止衛星の正体を調べる（最重要）')}},
   'top_secret':{lock:/^aka(i)?-?manju$/i,ch:{
-    'mission.txt':F('【最終任務】明日の天気を確認せよ。\n\ndeeper/ の鍵は「明日の天気」をローマ字で。\n（hare / kumori / ame / yuki）'),
+    'mission.txt':F('【最終任務】\n敵組織が通信に使っている静止衛星を特定し、制御を奪取せよ。\n衛星の位置は、送信データが辿ったルートから割り出すこと。\n\ndeeper/ の鍵は、その衛星が観測している「明日の天気」をローマ字で。\n（hare / kumori / ame / yuki）'),
+    'geo36e.key':F('-----BEGIN FAKE UPLINK KEY-----\nR0VPLTM2RSBpcyBqdXN0IGEgd2VhdGhlciBzYXQ=\n-----END FAKE UPLINK KEY-----'),
     'members.csv':F('name,codename,status\n██████,███,ACTIVE\n████,█████,ACTIVE\n███████,██,ACTIVE\n※全員黒塗りです'),
     'manju_recipe.txt':F('赤い饅頭の作り方\n1. 普通の饅頭を用意する\n2. 赤くする\n3. そっと置く'),
     'enemy_hq.key':F('-----BEGIN FAKE KEY-----\nbm90IGEgcmVhbCBrZXkgOik=\n-----END FAKE KEY-----\n（この鍵があると enemy-hq に ssh できます）'),
@@ -561,13 +616,16 @@ let taps=[];$('title').addEventListener('pointerdown',e=>{e.stopPropagation();co
 if(window.visualViewport){const vv=visualViewport;const fit=()=>{term.style.bottom='auto';term.style.height=vv.height+'px'};vv.addEventListener('resize',fit)}
 
 async function begin(full){
+  const useGeo=$('geo').checked;store.set('bw-geo',useGeo?'1':'0');const gp=useGeo&&!HERE?askGeo():null;
   if(full){try{await document.documentElement.requestFullscreen()}catch(err){}}
+  if(gp)gp.then(h=>{if(h){HERE=h;CITIES.here=['現在地付近',h.lat,h.lon]}});
   gen++;$('start').classList.remove('on');term.classList.add('on');active=true;rain(false);
   out.innerHTML='';stage=0;typed=0;keys=0;busy=false;auto=false;spam=0;extra=0;awakeCount=0;awake=false;stamps=[];
   FS=mkFS();curFS=FS;cwd=[];homeCwd=[];host='walker';hist=[];hi=0;failed=0;lastWx=null;code=0;
   $('keys').textContent=0;$('en').textContent=10;progress();toScript();busy=true;const g=gen;
   await lines([['Blue@walker terminal v4.0','c'],[touch?'画面を連打して、準備ができたら ENTER。':'Type anything. Press ENTER when the command is ready.','d'],['','']],120);
   if(g!==gen)return;busy=false;t0=performance.now();render()}
+$('geo').checked=store.get('bw-geo')==='1';
 $('goFull').addEventListener('click',()=>begin(true));
 $('goWin').addEventListener('click',()=>begin(false));
 }

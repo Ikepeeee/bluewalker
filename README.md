@@ -4,7 +4,7 @@
 
 ドラマに出てくる天才ハッカーのように、何も考えずにキーボードを連打してください。それらしいコマンドが勝手に打ち込まれ、Enter で実行されていきます。
 
-7か国のサーバーを経由し、防壁9枚を突破し、停電を乗り越え、敵ハッカー10人を撃退した先で手に入る「最重要機密」とは……。
+7か国のサーバーを経由し、防壁9枚を突破し、停電を乗り越え、敵ハッカー10人を撃退し、ついに敵組織の静止衛星を乗っ取った先で手に入る「最重要機密」とは……。
 
 ▶ **[遊ぶ](https://ikepeeee.github.io/bluewalker/)**
 
@@ -32,7 +32,8 @@
 ## 安心してください
 
 - すべて演出です。実際のスキャン、侵入、攻撃は一切行いません。出てくるサーバーもすべて架空です
-- 外部への通信は、天気予報の取得（[Open-Meteo](https://open-meteo.com/)）だけです
+- 外部への通信は、天気予報の取得（[Open-Meteo](https://open-meteo.com/)）と衛星写真の取得（[EOX](https://s2maps.eu)）だけです
+- 開始画面で「位置情報を使う」を選んだときだけ、端末の位置を使います。位置は約1kmの精度に丸め、さらにランダムにずらしてから使います。衛星写真は街の形が分かる程度までしか寄らず、家は写りません。位置は天気と衛星写真の取得先以外には送りません
 - 1ファイルの HTML とバニラ JS だけで動きます。ビルドも依存パッケージもありません
 
 ## 注意
@@ -42,6 +43,7 @@
 ## クレジット
 
 - 天気データ：[Open-Meteo.com](https://open-meteo.com/)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）
+- 衛星写真：Sentinel-2 cloudless - [https://s2maps.eu](https://s2maps.eu) by [EOX IT Services GmbH](https://eox.at)（Contains modified Copernicus Sentinel data 2016 & 2017、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）
 - フォント：[JetBrains Mono](https://www.jetbrains.com/lp/mono/)（Google Fonts 経由）
 
 ## ライセンス

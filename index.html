@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blue@walker ハッキング体験</title>
+<meta name="claude:search" content="ドラマ風の天才ハッカー気分を味わえるジョークのハッキングシミュレーター。キーボードや画面を適当に連打するとそれらしいコマンドが次々に入力され、Enterで派手な演出とともに実行される。高速で打つと覚醒モードになる。隠し操作で入れる対話シェルでは偽のLinuxシェルで架空のトップシークレットを解錠したり架空のサーバーに侵入したりできる。最後はデータの経路をたどる網目状の演出のあと、苦労して突破した先のコンソールに明日の天気予報が大きく表示されるだけというオチで、Xにシェアできる。hackertyperのようなネタツールで、実際の攻撃は一切行わない。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 大げさな映画のハッキングを、真顔でやりきるジョーク
+   IDEA: 天才ハッカーの青いターミナル。苦労の果てに出てくるのは明日の天気
+   PICTURE: 全面ターミナル。流れるログ、侵入率ゲージ、敵ハッカー数、最後に光る天気パネル
+   COLOUR and TYPE: 深い紺に電光ブルーとシアン、警告と饅頭だけ赤。JetBrains Mono
+   LAYOUT: 上にHUD、中央にログ、下にプロンプト */
+:root{--bg:#030a1a;--ink:#cfe3ff;--blue:#2f7bff;--cyan:#5ee0ff;--dim:#6b84a8;--red:#ff4d6d;--ok:#7dffb0}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden}
+body{font:15px/1.5 "JetBrains Mono",ui-monospace,monospace}
+section{position:fixed;inset:0;display:none}
+section.on{display:flex}
+button{font:inherit;cursor:pointer;min-height:44px}
+button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+@keyframes bl{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#start{flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:24px;text-align:center;background:radial-gradient(ellipse at 50% 40%,#0b2a66 0%,var(--bg) 65%)}
+.logo{font-weight:800;font-size:clamp(40px,9vw,96px);line-height:1;color:#fff;letter-spacing:-.02em;text-shadow:0 0 18px var(--blue),0 0 48px #1240a8}
+.logo span{color:var(--cyan)}
+.lead{max-width:34em;color:#a9c4ea;margin:0}
+.btns{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+.b1{background:var(--blue);color:#fff;border:0;padding:12px 28px;border-radius:4px;font-weight:700;box-shadow:0 0 24px #2f7bff88}
+.b2{background:transparent;color:var(--ink);border:1px solid #2a4570;padding:12px 22px;border-radius:4px}
+.fine{font-size:13px;color:var(--dim);max-width:36em;margin:0}
+</style>
+<section id="start" class="on">
+  <div class="logo">Blue<span>@</span>walker</div>
+  <p class="lead" id="lead">キーボードを適当に叩くと、天才ハッカーのコマンドが勝手に打ち込まれます。打ち終わったらEnterで実行。速く打つと……？</p>
+  <div class="btns">
+    <button class="b1" id="goFull">全画面で開始</button>
+    <button class="b2" id="goWin">このまま開始</button>
+  </div>
+  <p class="fine">非公式のファンメイドのジョークです。表示はすべて演出で、実際のスキャンや侵入は一切行いません（天気予報の取得だけは通信します）。</p>
+</section>
+
+<style>
+#term{flex-direction:column;background:var(--bg);overflow:hidden}
+#term::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,#ffffff06 0 1px,transparent 1px 3px)}
+.hud{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;padding:10px max(3vw,14px);border-bottom:1px solid #12305e;background:#061633;font-size:13px;transition:box-shadow .3s}
+.hud b{color:#fff}.hud .t{color:var(--cyan);font-weight:800;margin-right:auto}
+.gauge{width:clamp(90px,16vw,200px);height:8px;background:#0d2550;border-radius:4px;overflow:hidden;display:inline-block;vertical-align:middle;margin-left:6px}
+.gauge i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--blue),var(--cyan));transition:width .6s}
+#enemy b{color:var(--red)}.mode{color:var(--dim)}
+#term.awake .hud{box-shadow:0 0 28px #5ee0ffaa}
+#term.awake #out{text-shadow:0 0 6px #5ee0ff88}
+#term.awake::before{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 120px #2f7bff66;z-index:3}
+#out{flex:1;overflow-y:auto;padding:16px max(3vw,14px) 8px;white-space:pre-wrap;word-break:break-all;scrollbar-width:thin}
+.l{min-height:1.5em}
+.p{color:#fff}.p .u{color:var(--cyan)}
+.d{color:var(--dim)}.g{color:var(--ok)}.r{color:var(--red)}.c{color:var(--cyan)}.w{color:#fff;font-weight:700}.y{color:#ffd84d}
+.jp{color:#fff;font-weight:700}.jp::before{content:"▶ ";color:var(--cyan)}
+.dir{color:#7fb2ff;font-weight:700}.lock{color:var(--red)}
+.big{font-size:clamp(20px,4vw,34px);font-weight:800;color:var(--ok);text-shadow:0 0 14px #7dffb088}
+.prompt{padding:10px max(3vw,14px) 16px;color:#fff;border-top:1px solid #0f2a52;display:flex;gap:12px;align-items:center}
+.prompt .cmd{flex:1;display:flex;flex-wrap:wrap;white-space:pre-wrap;word-break:break-all}
+#ps1{white-space:pre}
+#cli{display:none;flex:1 1 8em;background:transparent;border:0;color:#fff;font:inherit;font-size:16px;outline:none;padding:0;caret-color:var(--cyan)}
+#term.free #cli{display:block}#term.free #typed,#term.free .cur,#term.free #enterBtn{display:none}
+.cur{display:inline-block;width:.6em;height:1.1em;background:var(--cyan);align-self:center;animation:bl 1s steps(1) infinite}
+.hint{font-size:12px;color:var(--dim);white-space:nowrap}
+.hint.ready{color:var(--bg);background:var(--cyan);padding:2px 8px;border-radius:3px;animation:bl 1s steps(1) infinite}
+#enterBtn{display:none;background:var(--blue);color:#fff;border:0;border-radius:4px;padding:0 14px;font-weight:700}
+.chips{display:none;flex-wrap:wrap;gap:8px;padding:8px max(3vw,14px) 0;border-top:1px solid #0f2a52}
+.chips button{background:#0b2148;color:var(--ink);border:1px solid #1d3f73;border-radius:16px;padding:0 12px;min-height:36px;font-size:13px}
+@media (pointer:coarse){#enterBtn{display:block}#term.free .chips{display:flex}}
+@media (max-width:600px){.prompt{flex-wrap:wrap;gap:8px}.prompt .cmd{flex-basis:100%}#enterBtn{flex:1}.hud{gap:4px 14px}.mode{display:none}}
+.shake{animation:sh .25s}
+@keyframes sh{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+#flash{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;background:#000c;z-index:5;text-align:center;padding:16px}
+#flash.on{display:flex}
+#flash .big{font-size:clamp(34px,9vw,90px);letter-spacing:.04em}
+#flash.red{background:#4a0010e6;animation:bl .4s steps(1) infinite}
+#flash pre{margin:0;color:#ff8fa3;font-size:clamp(14px,2.4vw,22px);line-height:1.2}
+.pop{position:absolute;left:50%;top:28%;transform:translateX(-50%);font-weight:800;font-size:clamp(48px,12vw,120px);color:#fff;text-shadow:0 0 30px var(--cyan),0 0 60px var(--blue);pointer-events:none;z-index:6;animation:pop .9s forwards}
+@keyframes pop{from{opacity:0;transform:translateX(-50%) scale(1.6)}20%{opacity:1;transform:translateX(-50%) scale(1)}to{opacity:0}}
+.trace{position:absolute;inset:0;z-index:7;background:radial-gradient(ellipse at 50% 45%,#1d5a96 0%,#0b2a4d 62%,#051427 100%);overflow:hidden}
+.trace canvas{position:absolute;inset:0;width:100%;height:100%}
+.th{position:absolute;left:16px;top:14px;font-weight:800;color:#fff;letter-spacing:.08em;text-shadow:0 0 8px #000}.th b{color:#ff7a5c;margin-left:10px}
+.tt{position:absolute;right:16px;top:8px;font-size:clamp(22px,4vw,40px);font-weight:800;color:#e8f4ff;text-shadow:0 0 14px #5ee0ff;font-variant-numeric:tabular-nums}
+@media(max-width:600px){.tt{top:40px;left:16px;right:auto}}
+.tlog{position:absolute;left:16px;bottom:16px;font-size:12px;line-height:1.6;color:#d6ecff;white-space:pre;text-shadow:0 0 6px #000}
+.tdone{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;display:none;width:90%}
+.tdone.on{display:block;animation:wxin .4s}
+.tdone .a{font-size:clamp(28px,6vw,56px);font-weight:800;color:#a8ffc4;text-shadow:0 0 22px #3dff88}
+.tdone .b{margin-top:10px;display:inline-block;border:2px solid var(--cyan);padding:6px 18px;color:#fff;background:#06203fcc;box-shadow:0 0 18px #5ee0ff88;font-weight:700}
+#term.dark #out,#term.dark .prompt,#term.dark .hud{visibility:hidden}
+.drop{position:absolute;top:-30px;width:1px;height:22px;background:linear-gradient(#5ee0ff00,#5ee0ffcc);pointer-events:none;animation:fall linear infinite;z-index:4}
+@keyframes fall{to{transform:translateY(110vh)}}
+.vim{color:#7fb2ff}.red{color:#ff6b81}
+.wx{margin:18px 0 28px;border:2px solid var(--cyan);border-radius:6px;padding:clamp(16px,3vw,32px);background:#062044;box-shadow:0 0 32px #5ee0ff55,inset 0 0 40px #2f7bff33;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px clamp(16px,4vw,48px);align-items:center;white-space:normal;animation:wxin .6s}
+@keyframes wxin{from{opacity:0;transform:scale(.96)}}
+.art{margin:0;color:#cfd8e6;font-size:clamp(16px,2.6vw,26px);line-height:1.2}
+.art.sun{color:#ffd84d;text-shadow:0 0 16px #ffd84d88}
+.wday{color:var(--cyan);font-size:clamp(14px,1.8vw,18px)}
+.wcond{color:#fff;font-weight:800;font-size:clamp(28px,6vw,60px);line-height:1.1}
+.wtemp{margin-top:4px}.hi{color:var(--red);font-weight:800;font-size:clamp(40px,8vw,84px);line-height:1}.lo{color:#7fb2ff;font-size:clamp(20px,3.5vw,36px);margin-left:10px}
+.wsub{margin-top:6px}
+.whours{grid-column:1/-1;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;border-top:1px dashed #2a5a99;padding-top:12px;text-align:center;color:var(--dim);font-size:13px}
+.whours b{display:block;color:#fff;font-size:17px}
+.cities{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.cities button{min-height:34px;padding:0 10px;border-radius:14px;border:1px solid #2a5a99;background:transparent;color:var(--ink);font-size:13px}
+.cities button[aria-pressed=true]{background:var(--cyan);color:var(--bg);border-color:var(--cyan)}
+.wnote{grid-column:1/-1;font-size:12px;color:var(--dim)}.wnote a{color:var(--cyan)}
+.score{grid-column:1/-1;color:#fff}
+.acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px}
+.acts button,.acts a{display:inline-flex;align-items:center;min-height:44px;background:var(--blue);color:#fff;border:0;border-radius:4px;padding:0 20px;font-weight:700;text-decoration:none}
+.acts a{background:#fff;color:#000}
+@media(max-width:600px){.wx{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="term">
+  <div class="hud">
+    <span class="t" id="title">Blue@walker</span>
+    <span>侵入率 <b id="pct">0%</b><span class="gauge"><i id="bar"></i></span></span>
+    <span id="enemy">敵ハッカー <b id="en">10</b>人</span>
+    <span>打鍵 <b id="keys">0</b></span>
+    <span class="mode" id="mode"></span>
+  </div>
+  <div id="out"></div>
+  <div class="chips" id="chips"></div>
+  <div class="prompt" id="prompt">
+    <span class="cmd"><span class="c" id="ps1">blue@walker:~$ </span><span id="typed"></span><input id="cli" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="コマンド入力"><span class="cur"></span></span>
+    <span class="hint" id="hint">適当に打鍵</span>
+    <button id="enterBtn">ENTER</button>
+  </div>
+  <div id="flash"></div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const out=$('out'),typedEl=$('typed'),hint=$('hint'),flash=$('flash'),term=$('term'),cli=$('cli');
+const touch=matchMedia('(pointer:coarse)').matches;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const pick=a=>a[rnd(0,a.length-1)];
+const glyph='ABCDEFGHJKLMNPQRSTUVWXYZ0123456789#$%&*@';
+const WD='日月火水木金土';
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+if(touch)$('lead').textContent='画面を適当に連打すると、天才ハッカーのコマンドが勝手に打ち込まれます。打ち終わったらENTERボタンで実行。速く連打すると……？';
+
+let cap=null;
+function line(t='',cls=''){const d=document.createElement('div');d.className='l '+cls;d.textContent=t;
+  if(cap){cap.push(d);return d}
+  out.appendChild(d);while(out.children.length>500)out.firstChild.remove();out.scrollTop=out.scrollHeight;return d}
+async function lines(arr,gap=60){for(const [t,c] of arr){line(t,c);if(gap)await sleep(gap)}}
+async function bar(label,ms,cls='g'){const d=line('',cls);const n=24,steps=20;
+  for(let i=0;i<=steps;i++){const f=Math.round(n*i/steps);d.textContent=`${label.padEnd(22)} [${'█'.repeat(f)}${'░'.repeat(n-f)}] ${String(Math.round(100*i/steps)).padStart(3)}%`;await sleep(ms/steps)}}
+async function spin(label,ms,doneText,cls='g'){const d=line('',cls);const f='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏';const t0=performance.now();let i=0;
+  while(performance.now()-t0<ms){d.textContent=`${f[i++%f.length]} ${label}`;await sleep(70)}d.textContent=`✔ ${label} ${doneText}`}
+async function decrypt(target,ms=1200,cls='w'){const d=line('',cls);const t0=performance.now();
+  while(true){const k=Math.min(1,(performance.now()-t0)/ms);const n=Math.floor(target.length*k);
+    d.textContent=target.slice(0,n)+Array.from(target.slice(n),ch=>ch===' '?' ':pick(glyph)).join('');
+    if(k>=1)break;await sleep(40)}}
+function hexRow(bytes){const addr=(rnd(4096,65535)*16).toString(16).padStart(8,'0');
+  return `${addr}  ${bytes.map(b=>b.toString(16).padStart(2,'0')).join(' ')}  |${bytes.map(b=>b>31&&b<127?String.fromCharCode(b):'.').join('')}|`}
+async function dump(n,gap=25,egg=false){const at=egg?rnd(1,n-2):-1;
+  for(let i=0;i<n;i++){const b=i===at?[...'..manju..beppan.'].map(c=>c.charCodeAt(0)):Array.from({length:16},()=>rnd(0,255));line(hexRow(b),'d');await sleep(gap)}}
+async function big(text,sub,ms=1300){flash.className='';flash.innerHTML='';const a=document.createElement('div');a.className='big';a.textContent=text;flash.appendChild(a);
+  if(sub){const b=document.createElement('div');b.className='c';b.textContent=sub;flash.appendChild(b)}
+  flash.classList.add('on');await sleep(ms);flash.className=''}
+function pop(text){const p=document.createElement('div');p.className='pop';p.textContent=text;term.appendChild(p);setTimeout(()=>p.remove(),950)}
+async function manju(){flash.className='on red';
+  flash.innerHTML=`<pre>      .-"""""""-.
+    .'           '.
+   (    緊 急 招 集    )
+    '.___________.'</pre><div class="big" style="color:#fff">EMERGENCY CALL</div><div>赤い饅頭が届きました。直ちに集合せよ</div>`;
+  await sleep(2200);flash.className=''}
+
+/* ---------- 天気 ---------- */
+const CITIES={tokyo:['東京',35.68,139.76],osaka:['大阪',34.69,135.5],nagoya:['名古屋',35.18,136.91],sapporo:['札幌',43.06,141.35],
+  sendai:['仙台',38.27,140.87],hiroshima:['広島',34.39,132.46],fukuoka:['福岡',33.59,130.4],naha:['那覇',26.21,127.68]};
+const ART={sun:['    \\   /','     .-.','  ― (   ) ―','     `-\'','    /   \\'],
+  part:['   \\  /',' _ /"".-.','   \\_(   ).','   /(___(__)',''],
+  cloud:['','     .--.','  .-(    ).',' (___.__)__)',''],
+  rain:['     .-.','    (   ).','   (___(__)','    \' \' \' \'','   \' \' \' \''],
+  snow:['     .-.','    (   ).','   (___(__)','    *  *  *','   *  *  *']};
+function cond(c){if(c<=1)return['快晴','sun'];if(c===2)return['晴れ時々くもり','part'];if(c<=48)return[c===3?'くもり':'霧','cloud'];
+  if(c>=71&&c<=77||c===85||c===86)return['雪','snow'];if(c>=95)return['雷雨','rain'];if(c>=80)return['にわか雨','rain'];return['雨','rain']}
+const wxCache={};
+async function getWx(key){
+  if(wxCache[key])return wxCache[key];const [name,lat,lon]=CITIES[key];
+  try{const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),4000);
+    const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&hourly=temperature_2m&timezone=Asia%2FTokyo&forecast_days=2`,{signal:ac.signal});
+    clearTimeout(tm);const j=await r.json();const d=j.daily,date=d.time[1];
+    const hours=[6,9,12,15,18,21].map(h=>{const i=j.hourly.time.indexOf(`${date}T${String(h).padStart(2,'0')}:00`);return[h,Math.round(j.hourly.temperature_2m[i])]});
+    const [y,m,dd]=date.split('-').map(Number);
+    return wxCache[key]={key,name,real:true,m,d:dd,wd:new Date(y,m-1,dd).getDay(),code:d.weather_code[1],hi:Math.round(d.temperature_2m_max[1]),lo:Math.round(d.temperature_2m_min[1]),pop:d.precipitation_probability_max[1]??0,hours}}
+  catch(e){const t=new Date();t.setDate(t.getDate()+1);const o=Object.keys(CITIES).indexOf(key);
+    return{key,name,real:false,m:t.getMonth()+1,d:t.getDate(),wd:t.getDay(),code:2,hi:14+o%3,lo:6+o%3,pop:10,hours:[[6,7],[9,10],[12,13],[15,14],[18,11],[21,8]]}}}
+let lastWx=null;
+function fillWx(el,w){const [txt,kind]=cond(w.code);lastWx=w;
+  const art=el.querySelector('.art');art.textContent=ART[kind].join('\n');art.className='art'+(kind==='sun'?' sun':'');
+  el.querySelector('.wday').textContent=`明日 ${w.m}月${w.d}日（${WD[w.wd]}） ${w.name}の天気`;
+  el.querySelector('.wcond').textContent=txt;el.querySelector('.hi').textContent=w.hi+'°';el.querySelector('.lo').textContent='/ '+w.lo+'°';
+  el.querySelector('.wsub').textContent=`降水確率 ${w.pop}%`;
+  el.querySelector('.whours').innerHTML=w.hours.map(([h,c])=>`<div>${h}時<b>${Number.isFinite(c)?c+'°':'-'}</b></div>`).join('');
+  el.querySelector('.wnote').innerHTML=w.real?'Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)':'天気を取得できなかったので、仮の予報を表示しています';
+  el.querySelectorAll('.cities button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===w.key));
+  const sh=el.querySelector('.share');if(sh){const sec=Math.max(1,Math.round(clearSec));
+    el.querySelector('.score').textContent=`打鍵 ${keys}回 ・ 突破 ${sec}秒${awakeCount?` ・ 覚醒 ${awakeCount}回`:''}`;
+    sh.href='https://x.com/intent/post?text='+encodeURIComponent(`打鍵${keys}回・${sec}秒ですべての防壁を突破して入手した最重要機密：\n明日の${w.name}は「${txt}」${w.hi}°/${w.lo}°\n#BlueWalker体験`)}}
+async function showWx(key,final){
+  key=CITIES[key]?key:'tokyo';const w=await getWx(key);
+  const el=document.createElement('div');el.className='wx';
+  el.innerHTML=`<pre class="art"></pre><div><div class="wday"></div><div class="wcond"></div>
+    <div class="wtemp"><span class="hi"></span><span class="lo"></span></div><div class="wsub"></div></div>
+    <div class="whours"></div>
+    <div class="cities">${Object.entries(CITIES).map(([k,[n]])=>`<button data-k="${k}">${n}</button>`).join('')}</div>
+    ${final?'<div class="score"></div><div class="acts"><a class="share" target="_blank" rel="noopener">Xでシェア</a><button class="again">もう一度ハッキングする</button></div>':''}
+    <div class="wnote"></div>`;
+  fillWx(el,w);
+  el.querySelectorAll('.cities button').forEach(b=>b.addEventListener('click',async()=>{store.set('bw-city',b.dataset.k);fillWx(el,await getWx(b.dataset.k))}));
+  if(final)el.querySelector('.again').addEventListener('click',()=>{if(mode!=='busy')begin(false)});
+  if(cap){cap.push(el);return}out.appendChild(el);out.scrollTop=out.scrollHeight}
+
+
+async function traceRoute(){
+  const ov=document.createElement('div');ov.className='trace';
+  ov.innerHTML='<canvas></canvas><div class="th">TRACING DATA ROUTE<b></b></div><div class="tt">00:59.00</div><div class="tlog"></div><div class="tdone"><div class="a">TARGET LOCATED</div><div class="b">SERVER ADDRESS&nbsp;&nbsp;203.0.113.42</div></div>';
+  term.appendChild(ov);const cv=ov.querySelector('canvas'),ctx=cv.getContext('2d');
+  const dpr=Math.min(2,window.devicePixelRatio||1),W=ov.clientWidth,H=ov.clientHeight;cv.width=W*dpr;cv.height=H*dpr;
+  const C=W>700?12:8,R=W>700?8:11,N=[];
+  for(let r=0;r<R;r++)for(let c=0;c<C;c++){
+    const x=c/(C-1)*W*1.3-W*.15+Math.sin(r*1.3+c*.7)*W*.03+(Math.random()-.5)*W/C*.35;
+    const y=r/(R-1)*H*1.3-H*.15+Math.cos(c*1.1+r*.5)*H*.035+(Math.random()-.5)*H/R*.35;N.push({x,y})}
+  const id=(r,c)=>r*C+c;
+  let r=rnd(2,R-3),c=1,vert=0;const path=[id(r,c)],seen=new Set(path);
+  while(c<C-2&&path.length<16){const opts=[];
+    if(vert<2){if(r>1&&!seen.has(id(r-1,c)))opts.push([r-1,c,1]);if(r<R-2&&!seen.has(id(r+1,c)))opts.push([r+1,c,1])}
+    const go=(!opts.length||Math.random()<.55)?[r,c+1,0]:pick(opts);[r,c]=go;vert=go[2]?vert+1:0;path.push(id(r,c));seen.add(id(r,c))}
+  const hopNames=['relay.reykjavik','gw.tallinn','node.baku','edge.ulaanbaatar','mx.montevideo','ix.nairobi','core.singapore','relay.lisbon','gw.anchorage','node.cairo','edge.lima','ix.helsinki','core.perth','relay.dakar','gw.oslo'];
+  const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;const SEG=reduce?120:420;
+  const th=ov.querySelector('.th b'),tt=ov.querySelector('.tt'),tlog=ov.querySelector('.tlog'),logs=[];
+  let cx=N[path[0]].x,cy=N[path[0]].y,z=1,done=false,doneAt=0;const start=performance.now();
+  await new Promise(res=>{
+    function frame(now){
+      const el=Math.max(0,now-start),seg=Math.min(path.length-1,Math.floor(el/SEG)),k=done?1:Math.min(1,(el-seg*SEG)/SEG);
+      const a=N[path[seg]],b=N[path[Math.min(seg+1,path.length-1)]];const hx=a.x+(b.x-a.x)*k,hy=a.y+(b.y-a.y)*k;
+      cx+=(hx-cx)*.08;cy+=(hy-cy)*.08;z+=((done?1.9:1.55)-z)*.04;
+      ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);
+      ctx.setTransform(dpr*z,0,0,dpr*z,dpr*(W/2-cx*z),dpr*(H/2-cy*z));
+      ctx.lineWidth=1.2/z*1.4;ctx.strokeStyle='rgba(190,225,255,.38)';ctx.beginPath();
+      for(let i=0;i<R;i++)for(let j=0;j<C;j++){const p=N[id(i,j)];if(j<C-1){const q=N[id(i,j+1)];ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y)}if(i<R-1){const q=N[id(i+1,j)];ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y)}}
+      ctx.stroke();ctx.fillStyle='#7fe8ff';for(const p of N){ctx.beginPath();ctx.arc(p.x,p.y,2.6,0,7);ctx.fill()}
+      ctx.save();ctx.shadowColor='#ff4d2e';ctx.shadowBlur=18;ctx.strokeStyle='#ff6a3d';ctx.lineWidth=3.2;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(N[path[0]].x,N[path[0]].y);
+      for(let i=1;i<=seg;i++)ctx.lineTo(N[path[i]].x,N[path[i]].y);ctx.lineTo(hx,hy);ctx.stroke();
+      ctx.fillStyle='#ff8a5c';for(let i=0;i<=seg;i++){const p=N[path[i]];ctx.beginPath();ctx.arc(p.x,p.y,4.5,0,7);ctx.fill()}ctx.restore();
+      const ph=(now%900)/900;
+      if(!done){ctx.strokeStyle=`rgba(255,90,60,${1-ph})`;ctx.lineWidth=3;ctx.beginPath();ctx.arc(hx,hy,8+ph*34,0,7);ctx.stroke();
+        ctx.strokeStyle='rgba(255,90,60,.35)';ctx.lineWidth=10;ctx.beginPath();ctx.arc(hx,hy,22,0,7);ctx.stroke()}
+      else{const e=N[path[path.length-1]];const g=ctx.createRadialGradient(e.x,e.y,0,e.x,e.y,60+ph*14);g.addColorStop(0,'rgba(230,255,200,1)');g.addColorStop(.25,'rgba(140,255,120,.8)');g.addColorStop(1,'rgba(80,255,120,0)');
+        ctx.fillStyle=g;ctx.beginPath();ctx.arc(e.x,e.y,74,0,7);ctx.fill()}
+      while(logs.length<seg){const i=logs.length;logs.push(`${String(i+1).padStart(2)}  ${hopNames[i%hopNames.length].padEnd(17)} ${rnd(20,280)}ms`);tlog.textContent=logs.slice(-6).join('\n');th.textContent=`hop ${i+1}/${path.length-1}`}
+      const left=Math.max(0,59-el/1000*9);tt.textContent=`00:${String(Math.floor(left)).padStart(2,'0')}.${String(Math.floor(left%1*100)).padStart(2,'0')}`;
+      if(!done&&el>=(path.length-1)*SEG){done=true;doneAt=now;ov.querySelector('.tdone').classList.add('on');th.textContent='LOCKED'}
+      if(done&&now-doneAt>1800){ov.remove();res(path.length-1);return}
+      requestAnimationFrame(frame)}
+    requestAnimationFrame(frame)})}
+/* ---------- 台本モード ---------- */
+const proxies=['Reykjavik','Tallinn','Baku','localhost','Ulaanbaatar','Montevideo','Nairobi'];
+const fp=()=>Array.from({length:43},()=>pick('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/')).join('');
+const S=[
+ {cmd:'ssh -p 4422 ghost@203.0.113.7 -o ProxyJump=relay1,relay2,relay3',run:async()=>{
+   await lines([["The authenticity of host '203.0.113.7 (203.0.113.7)' can't be established.",'d'],[`ED25519 key fingerprint is SHA256:${fp()}.`,'d'],
+     ['Are you sure you want to continue connecting (yes/no/[fingerprint])? yes','d'],["Warning: Permanently added '203.0.113.7' (ED25519) to the list of known hosts.",'d']],140);
+   for(const [i,p] of proxies.entries()){line(p==='localhost'?`  hop ${i+1}/7  → localhost       0ms  OK  (自分自身を経由)`:`  hop ${i+1}/7  → ${p.padEnd(13)} ${rnd(40,320)}ms  OK`,'g');await sleep(90)}
+   line('7か国のサーバーを経由して接続（逆探知: 不可能）','jp')}},
+ {cmd:'./bypass --firewall --layers 1-9 --silent',run:async()=>{
+   await lines([['Get:1 https://mirror.example/beppan stable/main amd64 icebreaker 4.2.0 [12.4 kB]','d'],['Get:2 https://mirror.example/beppan stable/main amd64 ghost-auth 1.9.3 [88.1 kB]','d']],120);
+   for(let i=1;i<=9;i++)await bar(`firewall layer ${i}`,rnd(160,320));
+   line('防壁9枚を突破（警報: 鳴らず）','jp')}},
+ {cmd:'cams --takeover --grid 4x4 --loop-feed',run:async()=>{
+   await spin('Hijacking surveillance network',700,'done');
+   for(let r=0;r<4;r++){line(Array.from({length:4},(_,c)=>{const n=r*4+c+1;return n===7?'[CAM 07 ● 饅頭]':`[CAM ${String(n).padStart(2,'0')} ● REC]`}).join(' '),'g');await sleep(160)}
+   line('監視カメラ16台を掌握（7番に何か映っています）','jp')}},
+ {cmd:'intercept --band 2.4GHz --crack aes-256 --live | xxd',run:async()=>{
+   line('Sniffing encrypted traffic...','d');await dump(7,30,true);
+   await decrypt('MSG#0412: "TARGET IS IN THE DATABASE"',1200);
+   await decrypt('MSG#0413: "THEY DO NOT KNOW BLUE@WALKER IS HERE"',1200);
+   line('暗号通信を解読','jp')}},
+ {cmd:'sudo escalate --root --force --no-log',run:async()=>{
+   line('[sudo] password for ghost: ','d');
+   term.classList.add('dark');await sleep(1300);term.classList.remove('dark');
+   await lines([['!! POWER LOSS DETECTED','r'],['!! UPS ONLINE — battery 87%','r'],['Resuming session...','d']],180);
+   await dump(8,20);await big('ROOT GRANTED','',1000);line('停電を乗り越えて管理者権限を奪取','jp')}},
+ {cmd:'counter-hack --targets all --mode overwhelm',run:async()=>{
+   line('Enemy hackers detected: 10','r');await sleep(200);
+   for(let i=10;i>0;i--){$('en').textContent=i-1;line(`  [${String(11-i).padStart(2,'0')}/10] enemy_${String(11-i).padStart(2,'0')} ... ${pick(['kernel panic','disconnected','rage quit','typing too slow','went home','forgot password','segfault (core dumped)'])}`,'g');await sleep(160)}
+   line('敵ハッカー10人を撃退','jp')}},
+ {cmd:'locate --target "TOP_SECRET" --triangulate',run:async()=>{
+   await spin('triangulating signal',1400,`lat ${(rnd(0,89)+Math.random()).toFixed(4)} lon ${(rnd(0,179)+Math.random()).toFixed(4)}`);
+   line('TARGET FOUND: ~/wish.db (1.2 KB)','w');line('機密の在りかを特定','jp')}},
+ {cmd:'extract wish.db --decrypt --override-all',run:async()=>{
+   await bar('extracting wish.db',1400);await bar('decrypting',1100,'c');
+   line('Decrypted: 最重要機密 ██████████（閲覧には最終コマンドが必要）','w');line('機密ファイルを入手','jp')}},
+ {cmd:'open TOP_SECRET --display MAX',run:async()=>{
+   line('[*] injecting tracer ... 送信データが辿ったルートを逆探知します','d');await sleep(400);
+   const hops=await traceRoute();line(`Route traced: ${hops} hops → 203.0.113.42`,'g');await big('ACCESS GRANTED','すべての防壁を突破しました',1600)}}
+];
+
+let stage=0,typed=0,busy=false,keys=0,active=false,mode='script',auto=false,seq='',spam=0,gen=0,extra=0;
+let fCount=0,stamps=[],awake=false,awakeCount=0,t0=0,clearSec=0;
+const cur=()=>S[stage].cmd;
+function render(){if(mode!=='script'||stage>=S.length)return;typedEl.textContent=cur().slice(0,typed);const ready=typed>=cur().length;
+  hint.textContent=busy?'実行中...':ready?(touch?'ENTERで実行':'ENTERで実行'):(touch?'画面を連打':'適当に打鍵');hint.classList.toggle('ready',ready&&!busy)}
+function progress(){const p=Math.round(100*stage/S.length);$('pct').textContent=p+'%';$('bar').style.width=p+'%'}
+function shake(){const p=$('prompt');p.classList.remove('shake');void p.offsetWidth;p.classList.add('shake')}
+function checkAwake(){const now=performance.now();stamps=stamps.filter(t=>now-t<1000);const on=stamps.length>=8;
+  if(on&&!awake){awakeCount++;pop('覚醒')}awake=on;term.classList.toggle('awake',on)}
+setInterval(()=>{if(active)checkAwake()},250);
+function hit(){if(busy||!active||mode!=='script'||stage>=S.length)return;keys++;$('keys').textContent=keys;
+  stamps.push(performance.now());checkAwake();
+  if(typed<cur().length){typed=Math.min(cur().length,typed+(awake?rnd(6,10):rnd(2,5)));render()}
+  else if(++extra>=(awake?4:12)){extra=0;line('Enter不要 —— 天才は Enter を押さない','c');enter()}}
+async function enter(){if(busy||!active||mode!=='script'||stage>=S.length)return;
+  if(typed<cur().length){shake();if(++spam>=8){spam=0;busy=true;await big('急かさないで','集中してるんだから',1500);busy=false;render()}return}
+  const g=gen;spam=0;extra=0;busy=true;const p=line('','p');p.innerHTML='<span class="u">blue@walker:~$ </span>';p.append(cur());
+  typed=0;render();await S[stage].run();if(g!==gen)return;line('');stage++;progress();
+  if(stage>=S.length){await finale(g);return}
+  busy=false;render()}
+async function finale(g){
+  auto=false;clearSec=(performance.now()-t0)/1000;awake=false;term.classList.remove('awake');
+  await lines([['================================================','c'],['  CLASSIFIED PAYLOAD UNLOCKED','w'],['================================================','c']],120);
+  line('国家機密（？）を開封します','jp');await sleep(500);
+  await showWx(store.get('bw-city')||'tokyo',true);if(g!==gen)return;
+  line(touch?'# hint: tap [Blue@walker] x5 → interactive shell':'# hint: [F] x5 → interactive shell','d');busy=false;mode='done';hint.textContent='';hint.classList.remove('ready');typedEl.textContent=''}
+async function autoplay(){
+  if(auto||mode!=='script'||stage>=S.length)return;auto=true;const g=gen;line('>> AI相棒が操縦を引き継ぎました（何かキーを押すと解除）','c');
+  while(auto&&g===gen&&mode==='script'&&stage<S.length){
+    if(busy){await sleep(100);continue}
+    if(typed<cur().length){hit();await sleep(45)}else{await sleep(200);if(auto)await enter()}}
+  auto=false}
+
+/* ---------- 偽シェル ---------- */
+const F=t=>({f:t});
+function mkFS(){return{ch:{
+  'readme.txt':F('ようこそ、Blue@walker。\nこの端末の top_secret/ は別班員専用です。\n周辺のサーバーは netmap で探せます。\n使えるコマンドは help で確認できます。'),
+  '.bash_history':F('cd ~\nvim notes/memo.txt\nunlock top_secret ****-manju\n# 前半は、置かれる饅頭の色をローマ字で\nrm -rf /   # ……やめとこ\ncurl wttr.in'),
+  'wish.db':F('ÿØ¤▒▒%#@x0F▓░▒ (暗号化されています。decrypt wish.db を試してください)'),
+  'notes':{ch:{'memo.txt':F('饅頭が置かれたら緊急招集。\n色は……言わなくてもわかるな。'),'todo.txt':F('- 栄養ドリンクを買う\n- リンゴを買う\n- 明日の天気を調べる（最重要）')}},
+  'top_secret':{lock:/^aka(i)?-?manju$/i,ch:{
+    'mission.txt':F('【最終任務】明日の天気を確認せよ。\n\ndeeper/ の鍵は「明日の天気」をローマ字で。\n（hare / kumori / ame / yuki）'),
+    'members.csv':F('name,codename,status\n██████,███,ACTIVE\n████,█████,ACTIVE\n███████,██,ACTIVE\n※全員黒塗りです'),
+    'manju_recipe.txt':F('赤い饅頭の作り方\n1. 普通の饅頭を用意する\n2. 赤くする\n3. そっと置く'),
+    'enemy_hq.key':F('-----BEGIN FAKE KEY-----\nbm90IGEgcmVhbCBrZXkgOik=\n-----END FAKE KEY-----\n（この鍵があると enemy-hq に ssh できます）'),
+    'deeper':{lock:/^(hare|kumori|ame|yuki)$/i,ch:{'final.txt':F('最深部の機密:\nここまで来たあなたは、たぶん暇です。\n明日の天気を見て、早めに寝ましょう。\n\n> curl wttr.in')}}}}}}}
+const HOSTS={
+  'enemy-hq':{ip:'10.66.6.1',ping:[80,140],needKey:true,banner:'敵組織 本部サーバー — 関係者以外の接続を固く禁ず',fs:{ch:{
+    'readme.txt':F('侵入者へ。\nここには何もない。本当に何もない。帰れ。'),'members.csv':F('name,role\n██████,BOSS\n████,???\n※こちらも全員黒塗りでした'),
+    'plan.txt':F('最終計画:\n明日決行。\n※ただし雨天中止'),'defense':{ch:{'aa_missiles.txt':F('対空兵器: 2機\nステータス: 無効化済み（あなたが今やりました）')}}}}},
+  'bakery-pos':{ip:'192.168.0.42',ping:[3,9],banner:'駅前ベーカリー レジ端末 v1.2',fs:{ch:{
+    'sales_today.csv':F('item,count\nメロンパン,12\nあんぱん,8\nカレーパン,売り切れ'),'secret_recipe.txt':F('門外不出のレシピ:\n隠し味は、愛情。')}}},
+  'kaisha-files':{ip:'172.16.3.7',ping:[12,30],banner:'社内ファイルサーバー（共有フォルダ）',fs:{ch:{
+    '稟議書_最終_最新_v3(2).xlsx':F('ステータス: 承認待ち（3年目）\n押印: □課長 □部長 □役員'),'有給申請.txt':F('申請日: 12/24\n結果: 却下'),
+    '議事録':{ch:{'定例_第218回.txt':F('決定事項: 次回また話す')}}}}},
+  'moon-base':{ip:'384.400.0.1',ping:[2500,2700],banner:'月面基地 第1ドーム（往復の遅延にご注意ください）',fs:{ch:{
+    'log.txt':F('観測記録:\nうさぎ 1匹 確認。餅をついている模様。'),'earth_view.txt':F('地球は青かった。')}}},
+  'weather-sat':{ip:'35.0.0.9',ping:[40,70],banner:'気象衛星 地上局',fs:{ch:{
+    'tomorrow.forecast':{f:'',wx:true},'readme.txt':F('cat tomorrow.forecast で明日の予報を表示します。')}}}};
+let FS=mkFS(),cwd=[],hist=[],hi=0,vimTry=0,failed=0,host='walker',curFS=FS,homeCwd=[],code=0;
+const pathStr=p=>'~'+(p.length?'/'+p.join('/'):'');
+function setPs1(){$('ps1').textContent=`blue@${host}:${pathStr(cwd)}$ `}
+function node(p){let n=curFS;for(const k of p){if(!n.ch||!n.ch[k])return null;n=n.ch[k]}return n}
+function resolve(arg){if(!arg)return cwd.slice();if(arg==='~')return[];let p=arg.startsWith('~')?[]:cwd.slice();
+  for(const part of arg.replace(/^~\/?/,'').split('/')){if(!part||part==='.')continue;if(part==='..')p.pop();else p.push(part)}return p}
+function locked(p){let n=curFS;for(const k of p){n=n.ch&&n.ch[k];if(!n)return null;if(n.lock)return k}return null}
+const CHIPS=['help','ls -a','cat readme.txt','netmap','curl wttr.in','neofetch','hack'];
+$('chips').innerHTML=CHIPS.map(c=>`<button>${c}</button>`).join('');
+$('chips').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{if(mode==='free')submit(b.textContent)}));
+function toFree(msg=true){mode='free';auto=false;fCount=0;term.classList.add('free');$('mode').textContent='pts/1 · interactive';
+  hint.textContent='';hint.classList.remove('ready');setPs1();if(msg){line('^C','d');line('[!] script interrupted','r');line(`[*] spawning interactive shell ... done (pts/1, uid=1000(blue))`,'g');line("[*] type 'help' for commands, 'hack' to resume the script",'d')}cli.value='';cli.focus()}
+function toScript(){mode='script';term.classList.remove('free');$('ps1').textContent='blue@walker:~$ ';$('mode').textContent='';cli.blur();render()}
+let drops=[];
+function rain(on){drops.forEach(d=>d.remove());drops=[];if(!on)return;
+  for(let i=0;i<90;i++){const d=document.createElement('i');d.className='drop';d.style.left=Math.random()*100+'%';
+    d.style.animationDuration=(0.5+Math.random()*0.7)+'s';d.style.animationDelay=(-Math.random()*2)+'s';term.appendChild(d);drops.push(d)}}
+async function slTrain(){const art=['   .---.    .---.    .---.        _____','  ( 饅 )--( 饅 )--( 饅 )------|赤饅特急|','   \'o-o\'    \'o-o\'    \'o-o\'      \'o----o\''];
+  const els=art.map(()=>line('','r'));const cols=Math.floor(out.clientWidth/9);
+  for(let x=cols;x>-50;x-=2){els.forEach((e,i)=>e.textContent=x>=0?' '.repeat(x)+art[i]:art[i].slice(-x));await sleep(30)}
+  els.forEach(e=>e.remove())}
+async function breach(h){const s=HOSTS[h];
+  line(`Connecting to ${h} (${s.ip}) port 22 ...`,'d');await sleep(Math.min(1400,s.ping[1]));
+  line(`ED25519 key fingerprint is SHA256:${fp()}.`,'d');
+  await bar('handshake spoofing',700,'c');await bar('bypassing auth',900);
+  if(h==='enemy-hq'){line('!! INTRUSION COUNTERMEASURE DETECTED','r');await dump(6,20);await bar('evading countermeasure',900,'r')}
+  await decrypt(`SESSION KEY: ${fp().slice(0,24)}`,700,'c');
+  await big('ACCESS GRANTED',`${h} に侵入しました`,1200);
+  homeCwd=cwd;host=h;curFS=s.fs;cwd=[];line(`Last login: ${new Date().toDateString()} from 203.0.113.7`,'d');line(s.banner,'w');line('exit で手元の端末に戻ります','d');setPs1()}
+function lsLong(n,all){const ent=Object.entries(n.ch).filter(([k])=>all||!k.startsWith('.'));
+  const rows=(all?[['.',{ch:1}],['..',{ch:1}]]:[]).concat(ent);line(`total ${rows.length*4}`);
+  for(const [k,v] of rows){const perm=v.ch?(v.lock?'d---------':'drwxr-x---'):(k.startsWith('.')?'-rw-------':'-rw-r--r--');
+    const size=v.ch?4096:Math.max(42,(v.f||'').length*3);const d=line(`${perm}  1 blue beppan ${String(size).padStart(5)} Jul 16 21:00 `);
+    const sp=document.createElement('span');sp.className=v.ch?(v.lock?'dir lock':'dir'):'';sp.textContent=k+(v.lock?'  (LOCKED)':'');d.append(sp)}}
+const HELP=[['ls [-la] [dir]','ファイル一覧'],['cd <dir> / cat <file>','移動 / 中身を表示'],['pwd whoami date ps uname','いつものやつ'],
+  ['unlock <dir> <key>','ロックされたディレクトリを解錠'],['decrypt <file>','暗号を解く'],['netmap','侵入できる架空のサーバーを探す'],
+  ['ssh <host> / exit','架空のサーバーに侵入 / 戻る'],['ping / traceroute <host>','疎通確認'],['curl wttr.in[/city]','天気（tokyo osaka nagoya sapporo sendai hiroshima fukuoka naha）'],
+  ['man <cmd>','マニュアル'],['history / clear','履歴 / 画面消去（Ctrl+L）'],['hack','台本モードに戻る']];
+const CMDS=['help','ls','cd','cat','pwd','whoami','date','ps','uname','neofetch','unlock','decrypt','netmap','ssh','ping','traceroute','curl','man','echo','history','clear','hack','exit','grep','sudo','rm','sl','vim','git','cowsay','fortune','make'];
+const FORT=['饅頭が赤いうちは、まだ油断するな。','Enter を押す前に、深呼吸。','本当の機密は、明日の予定である。','迷ったら netmap。','防壁は9枚。でも傘は1本でいい。','天才は Enter を押さない。','月曜は、だいたい敵。'];
+function submit(v){if(mode!=='free'&&mode!=='vim')return;cli.value='';run(v)}
+function complete(){const v=cli.value;const parts=v.split(' ');const last=parts.pop();let cands;
+  if(!parts.length)cands=CMDS.filter(c=>c.startsWith(last)).map(c=>c+' ');
+  else if(parts[0]==='ssh'||parts[0]==='ping'||parts[0]==='traceroute')cands=Object.keys(HOSTS).filter(h=>h.startsWith(last)).map(h=>h+' ');
+  else{const i=last.lastIndexOf('/');const dir=i>=0?last.slice(0,i+1):'';const pre=last.slice(i+1);const n=node(resolve(dir||undefined));
+    if(!n||!n.ch||locked(resolve(dir||undefined)))return;
+    cands=Object.entries(n.ch).filter(([k])=>k.startsWith(pre)&&(pre.startsWith('.')||!k.startsWith('.'))).map(([k,x])=>dir+k+(x.ch?'/':' '))}
+  if(!cands.length)return;
+  if(cands.length===1){cli.value=[...parts,cands[0]].join(' ');return}
+  let c=cands[0];for(const x of cands)while(!x.startsWith(c))c=c.slice(0,-1);
+  if(c.length>last.length)cli.value=[...parts,c].join(' ');else line(cands.map(x=>x.trim()).join('   '),'d')}
+
+async function run(raw){
+  let s=raw.trim();const g=gen;
+  if(s.includes('!!')&&hist.length){s=s.replace('!!',hist[hist.length-1]);}
+  const echo=line('','p');echo.innerHTML=`<span class="u">${$('ps1').textContent.replace(/</g,'&lt;')}</span>`;echo.append(s);
+  if(raw.includes('!!')&&hist.length)line(s,'d');
+  if(!s)return;hist.push(s);hi=hist.length;
+  if(mode==='vim'){if(/^:(q!?|wq!?|x)$/.test(s)){mode='free';setPs1();line('vim を終了しました。おめでとうございます。','g');vimTry=0}
+    else{line(`E492: Not an editor command: ${s}`,'r');if(/help|esc/i.test(s)||++vimTry>=3)line('vim の終了方法を検索しています…… ヒント: :q','d')}return}
+  const pi=s.indexOf('|');let pat=null;
+  if(pi>0){const m=s.slice(pi+1).trim().match(/^grep\s+(?:-i\s+)?(.+)$/);if(!m){line('bash: パイプは grep だけ対応しています','r');code=1;return}pat=m[1].replace(/^["']|["']$/g,'');s=s.slice(0,pi).trim();cap=[]}
+  mode='busy';
+  try{code=await exec(s,g)}finally{
+    if(cap){const got=cap;cap=null;const hits=got.filter(e=>e.textContent.toLowerCase().includes(pat.toLowerCase()));
+      hits.forEach(e=>{out.appendChild(e)});code=hits.length?0:1;out.scrollTop=out.scrollHeight}
+    if(g===gen&&mode==='busy')mode='free'}}
+
+async function exec(s,g){
+  const [c,...a]=s.split(/\s+/);
+  switch(c){
+  case 'help':HELP.forEach(([k,v])=>line(`  ${k.padEnd(26)} ${v}`,'c'));line('  ……他にもあるかもしれません（Tab で補完できます）','d');return 0;
+  case 'ls':{const fl=a.filter(x=>x.startsWith('-')).join('');const all=fl.includes('a'),lng=fl.includes('l');const t=a.find(x=>!x.startsWith('-'));
+    const p=resolve(t);const lk=locked(p);if(lk){line(`ls: cannot open directory '${t||'.'}': Permission denied`,'r');return 2}
+    const n=node(p);if(!n){line(`ls: cannot access '${t}': No such file or directory`,'r');return 2}
+    if(!n.ch){line(t);return 0}if(lng){lsLong(n,all);return 0}
+    const d=line('');for(const [k,v] of Object.entries(n.ch)){if(k.startsWith('.')&&!all)continue;const sp=document.createElement('span');
+      sp.className=v.ch?(v.lock?'dir lock':'dir'):'';sp.textContent=k+(v.ch?'/':'')+(v.lock?' [LOCKED]':'')+'   ';d.append(sp)}return 0}
+  case 'cd':{if(a[0]==='/'){line('cd: /: そこは別班の管轄外です','r');return 1}const p=resolve(a[0]||'~');const lk=locked(p);
+    if(lk){line(`bash: cd: ${a[0]}: Permission denied`,'r');line(`  → unlock ${lk} <key> で解錠できます`,'d');return 1}
+    const n=node(p);if(!n){line(`bash: cd: ${a[0]}: No such file or directory`,'r');return 1}if(!n.ch){line(`bash: cd: ${a[0]}: Not a directory`,'r');return 1}cwd=p;setPs1();return 0}
+  case 'pwd':line('/home/blue'+pathStr(cwd).slice(1));return 0;
+  case 'cat':{if(!a[0]){line('cat: ファイル名を指定してください','r');return 1}
+    if(a[0]==='/etc/passwd'){['root:x:0:0:root:/root:/bin/bash','blue:x:1000:1000:Blue@walker,,,:/home/blue:/bin/bash','f:x:1001:1001:F (もう一人の自分):/home/f:/bin/bash','manju:x:999:999:red manju delivery:/nonexistent:/usr/sbin/nologin','nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin'].forEach(t=>line(t));return 0}
+    if(a[0]==='/etc/hostname'){line(host);return 0}
+    const p=resolve(a[0]);const lk=locked(p.slice(0,-1));if(lk){line(`cat: ${a[0]}: Permission denied`,'r');return 1}const n=node(p);
+    if(!n){line(`cat: ${a[0]}: No such file or directory`,'r');return 1}if(n.ch){line(`cat: ${a[0]}: Is a directory`,'r');return 1}
+    if(n.wx){await showWx(store.get('bw-city')||'tokyo',false);line('……気象衛星まで乗っ取った結果がこれです。','y');return 0}
+    n.f.split('\n').forEach(t=>line(t));return 0}
+  case 'unlock':{if(!a[0]){line('usage: unlock <dir> <key>','d');return 2}const p=resolve(a[0]);
+    if(locked(p.slice(0,-1))){line(`unlock: ${a[0]}: 先に親ディレクトリを解錠してください`,'r');return 1}const n=node(p);
+    if(!n||!n.ch){line(`unlock: ${a[0]}: 見つかりません`,'r');return 1}if(!n.lock){line('すでに解錠されています','d');return 0}
+    if(!a[1]){line(`鍵が必要です: unlock ${a[0]} <key>`,'r');return 1}
+    await bar('verifying key',900,'c');if(g!==gen)return 0;
+    if(n.lock.test(a[1])){n.lock=null;failed=0;await big('ACCESS GRANTED',`${a[0]} を解錠しました`,1300);line(`${a[0]}/ に入れるようになりました`,'g');return 0}
+    line('ACCESS DENIED','r');if(++failed>=2)line('ヒント: ls -la で隠しファイルを探してみては','d');return 1}
+  case 'decrypt':{const n=node(resolve(a[0]||''));if(!a[0]||!n||n.ch){line('decrypt: ファイルを指定してください','r');return 1}
+    await bar('decrypting',1200,'c');await decrypt(a[0].endsWith('wish.db')?'「明日の天気が知りたい」':'このファイルは暗号化されていません',1200);return 0}
+  case 'whoami':line('blue');line('（またの名を Blue@walker。本名: ██████）','d');return 0;
+  case 'uname':line(a.includes('-a')?`Linux ${host} 6.6.6-beppan #1 SMP PREEMPT_DYNAMIC Sun Jul 16 21:00:00 JST 2023 x86_64 GNU/Manju`:'Linux');return 0;
+  case 'neofetch':case 'fastfetch':{const L=['     .-"""""-.   ','   .\'  BEPPAN \'. ','  (   ◉     ◉   )','   \'.   ___   .\' ','     \'-.___.-\'   ','                 ','                 '];
+    const R=[['blue@'+host,'w'],['---------------','d'],['OS: BeppanOS 4.0 (Codename: Manju)',''],['Kernel: 6.6.6-beppan',''],['Uptime: 3 days (no sleep)',''],['Shell: bash (typing ∞ wpm)',''],[`Fuel: 栄養ドリンク ×${rnd(3,9)}, リンゴ ×1`,'']];
+    L.forEach((l,i)=>{const d=line('');const x=document.createElement('span');x.className='red';x.textContent=l+'  ';const y=document.createElement('span');y.className=R[i][1];y.textContent=R[i][0];d.append(x,y)});return 0}
+  case 'date':{const t=new Date(),n=new Date(t);n.setDate(t.getDate()+(7-t.getDay())%7);n.setHours(21,0,0,0);if(n<=t)n.setDate(n.getDate()+7);
+    const m=Math.round((n-t)/60000);line(t.toLocaleString('ja-JP'));line(`日曜21時まで あと ${Math.floor(m/1440)}日${Math.floor(m%1440/60)}時間${m%60}分`,'c');return 0}
+  case 'ps':[['PID','TTY','TIME','CMD'],['1','?','00:00:01','init'],['412','pts/0','13:37:00','blue_walker --mode genius'],['413','pts/0','00:42:00','energy_drink_daemon'],['520','pts/0','00:00:07','apple_eater'],['666','?','00:00:00','enemy_hacker <defunct>'],['777','?','99:99:99','red_manju_watcher'],['999','pts/0','00:00:01','forecast_fetcher --priority MAX']].forEach(([p,t,ti,n])=>line(`${p.padStart(5)} ${t.padEnd(6)} ${ti}  ${n}`,'d'));return 0;
+  case 'history':hist.forEach((h,i)=>line(`${String(i+1).padStart(5)}  ${h}`,'d'));return 0;
+  case 'clear':out.innerHTML='';return 0;
+  case 'echo':line(a.join(' ').replace(/\$\?/g,code).replace(/\$USER/g,'blue').replace(/\$HOME/g,'/home/blue').replace(/\$SHELL/g,'/bin/bash').replace(/\$HOSTNAME/g,host).replace(/^["']|["']$/g,''));return 0;
+  case 'man':{if(!a[0]){line('What manual page do you want?');line('For example, try \'man man\'.','d');return 1}const h=HELP.find(([k])=>k.split(/[\s/]+/).includes(a[0]));
+    [[`${a[0].toUpperCase()}(1)          Beppan Manual          ${a[0].toUpperCase()}(1)`,'w'],['NAME','w'],[`       ${a[0]} - ${h?h[1]:'詳細は機密です'}`,''],['SYNOPSIS','w'],[`       ${h?h[0]:a[0]+' [OPTION]...'}`,''],
+     ['BUGS','w'],['       明日の天気しか取れない。','']].forEach(([t,c])=>line(t,c));return 0}
+  case 'hack':if(a.join(' ')==='the planet'){line('惑星はスコープ外です。まずは明日の天気から。','y');return 0}
+    if(stage>=S.length){begin(false);return 0}toScript();line('[*] resuming script ... 適当に打鍵してください','d');return 0;
+  case 'exit':case 'logout':if(host!=='walker'){line('logout','d');line(`Connection to ${host} closed. 痕跡はすべて消去しました`,'d');host='walker';curFS=FS;cwd=homeCwd;setPs1();return 0}
+    line('logout','d');await sleep(500);line('……別班に退職届という制度はありません。','r');return 1;
+  case 'sudo':{if(/make me a sandwich/.test(a.join(' '))){line('Okay.','g');await sleep(400);line('……と思ったら饅頭でした。','r');return 0}
+    line('[sudo] password for blue: ','d');await sleep(900);line('blue is not in the sudoers file. This incident will be reported.','r');line('この件は別班に報告されます。','r');await sleep(400);await manju();return 1}
+  case 'make':if(/me a sandwich/.test(a.join(' '))){line('What? Make it yourself.');return 1}line("make: *** No targets specified and no makefile found.  Stop.",'r');return 2;
+  case 'rm':{if(!(a.some(x=>/^-\w*r/.test(x))&&a.includes('/'))){line('rm: 消すほどのものがありません','d');return 1}
+    for(const d of ['/usr','/etc','/var','/home','/boot','/bin']){await bar('removing '+d,rnd(300,600),'r');if(g!==gen)return 0}
+    await sleep(500);line('……というのは冗談です。何も消していません。','w');return 0}
+  case 'sl':await slTrain();return 0;
+  case 'vim':case 'vi':for(let i=0;i<8;i++)line('~','vim');line(`"${a[0]||'[No Name]'}" [readonly]`,'vim');mode='vim';$('ps1').textContent='';vimTry=0;return 0;
+  case 'nano':case 'emacs':line(`${c}? ここは vim しか置いていません`,'d');return 127;
+  case ':q':case ':wq':case ':q!':line('ここは vim ではありません（気持ちはわかります）','d');return 127;
+  case 'curl':{if(!a[0]||!a[0].startsWith('wttr.in')){line(`curl: (6) Could not resolve host: ${a[0]||''}`,'r');line('  外部への通信は別班が遮断しています（wttr.in を除く）','d');return 6}
+    const city=(a[0].split('/')[1]||'tokyo').toLowerCase();if(!CITIES[city])line(`${city} は対象外なので東京を表示します`,'d');
+    await showWx(city,false);line(stage<S.length?'……最初からこれでよかった。':'……最初からこれでよかったのでは。','y');return 0}
+  case 'netmap':line('Scanning fictional network 10.66.0.0/16 ...','d');
+    for(const [h,s] of Object.entries(HOSTS)){await sleep(220);line(`  ${s.ip.padEnd(15)} ${h.padEnd(14)} ${String(rnd(...s.ping)).padStart(5)}ms  ${s.needKey?'[要: 認証鍵]':'OPEN'}`,s.needKey?'r':'g')}
+    line('ssh <host> で侵入できます（すべて架空のサーバーです）','d');return 0;
+  case 'ssh':{const h=(a[0]||'').replace(/^.*@/,'');if(!h){line('usage: ssh <host>　（netmap で一覧）','d');return 255}
+    if(host!=='walker'){line('まず exit で手元の端末に戻ってください','r');return 255}
+    if(!HOSTS[h]){line(`ssh: Could not resolve hostname ${h}: Name or service not known`,'r');line('  netmap で侵入先を探せます','d');return 255}
+    if(HOSTS[h].needKey&&FS.ch.top_secret.lock){line(`blue@${h}: Permission denied (publickey).`,'r');line('  鍵は top_secret/ のどこかにあるようです','d');return 255}
+    await breach(h);return 0}
+  case 'ping':{const h=a.filter((x,i)=>!x.startsWith('-')&&!/^-[cwi]$/.test(a[i-1]||'')).pop();const s=HOSTS[h]||(h==='localhost'?{ip:'127.0.0.1',ping:[0,1]}:null);
+    if(!s){line(`ping: ${h||''}: Name or service not known`,'r');return 2}line(`PING ${h} (${s.ip}) 56(84) bytes of data.`);
+    const ts=[];for(let i=1;i<=4;i++){const t=rnd(...s.ping)+Math.random();ts.push(t);await sleep(Math.min(t,900));line(`64 bytes from ${s.ip}: icmp_seq=${i} ttl=64 time=${t.toFixed(1)} ms`);if(g!==gen)return 0}
+    line(`--- ${h} ping statistics ---`);line(`4 packets transmitted, 4 received, 0% packet loss`);
+    line(`rtt min/avg/max = ${Math.min(...ts).toFixed(1)}/${(ts.reduce((x,y)=>x+y)/4).toFixed(1)}/${Math.max(...ts).toFixed(1)} ms`);if(h==='moon-base')line('（月まで往復 約2.5秒。光の速さでもこれです）','d');return 0}
+  case 'traceroute':{const h=a[0];if(!HOSTS[h]){line(`traceroute: unknown host ${h||''}`,'r');return 1}line(`traceroute to ${h} (${HOSTS[h].ip}), 30 hops max, 60 byte packets`);
+    const hops=h==='moon-base'?['router.home (192.168.0.1)','* * *','isp-tokyo.example (198.51.100.1)','stratosphere-relay.example (198.51.100.77)','iss-gateway.orbit (400km)','* * *','rabbit-mochi.moon (384.400.0.254)','moon-base (384.400.0.1)']
+      :['router.home (192.168.0.1)','* * *','beppan-relay.example (198.51.100.9)',`${h} (${HOSTS[h].ip})`];
+    for(const [i,x] of hops.entries()){await sleep(260);line(`${String(i+1).padStart(2)}  ${x}${x.startsWith('*')?'':`  ${(rnd(...HOSTS[h].ping)*(i+1)/hops.length).toFixed(3)} ms`}`)}return 0}
+  case 'git':{if(a[0]!=='blame'){line('fatal: not a git repository (or any of the parent directories): .git','r');return 128}
+    const n=node(resolve(a[1]||''));if(!a[1]||!n||n.ch||!n.f){line(`fatal: no such path '${a[1]||''}' in HEAD`,'r');return 128}
+    n.f.split('\n').forEach((t,i)=>line(`^${Array.from({length:7},()=>pick('0123456789abcdef')).join('')} (██████ 2023-07-16 21:00:00 +0900 ${String(i+1).padStart(2)}) ${t}`));return 0}
+  case 'cowsay':{const t=a.join(' ')||pick(FORT);const w=[...t].reduce((n,ch)=>n+(ch.charCodeAt(0)<128?1:2),0);
+    [' '+'_'.repeat(w+2),`< ${t} >`,' '+'-'.repeat(w+2),'      \\','       \\   .-"""-.','          ( 饅頭  )','           \'-...-\''].forEach(x=>line(x,x.includes('饅')?'red':''));return 0}
+  case 'fortune':line(pick(FORT),'y');return 0;
+  case 'grep':line('usage: <command> | grep <pattern>','d');return 2;
+  case 'nmap':case 'hydra':case 'sqlmap':case 'nc':case 'telnet':case 'metasploit':case 'msfconsole':line('本物の侵入ツールは打たないでください。ここは演出だけの世界です。','r');return 1;
+  case 'manju':await manju();return 0;
+  case 'hayato':if(stage>=S.length){line('任務はもう完了しています','d');return 1}toScript();autoplay();return 0;
+  case 'ame':rain(true);line('雨が降ってきました','c');return 0;
+  case 'hare':rain(false);line('晴れました','y');return 0;
+  case 'kasa':line(!lastWx?'まず天気を調べてください（curl wttr.in）':lastWx.pop>=40?'傘、いります。':'傘、いりません。','w');return 0;
+  default:line(`bash: ${c}: command not found`,'r');line('  （そのコマンドは別班の管轄外です）','d');return 127}
+}
+
+/* ---------- 入力 ---------- */
+document.addEventListener('keydown',e=>{
+  if(!active)return;
+  if(e.ctrlKey&&(e.key==='l'||e.key==='L')&&mode!=='script'){e.preventDefault();out.innerHTML='';return}
+  const isF=(e.key==='f'||e.key==='F')&&!e.ctrlKey&&!e.metaKey;fCount=isF?fCount+1:0;
+  if(mode==='done'){if(fCount>=5||(e.ctrlKey&&(e.key==='c'||e.key==='C'))){e.preventDefault();toFree()}return}
+  if(mode!=='script'){if((mode==='free'||mode==='vim')&&e.target!==cli)cli.focus();return}
+  if(auto){auto=false;line('>> 手動操作に戻りました','d')}
+  if((e.ctrlKey&&(e.key==='c'||e.key==='C'))||(fCount>=5&&!busy)){e.preventDefault();if(!busy)toFree();return}
+  if(e.key==='Enter'){e.preventDefault();enter();return}
+  if(e.metaKey||e.ctrlKey||e.altKey||e.key==='Escape')return;
+  e.preventDefault();if(e.key.length===1&&!busy){seq=(seq+e.key.toLowerCase()).slice(-8);
+    if(seq.endsWith('hayato')){seq='';autoplay();return}if(seq.endsWith('manju')){seq='';busy=true;manju().then(()=>{busy=false;render()});return}}
+  hit()});
+cli.addEventListener('keydown',e=>{
+  if(e.isComposing||e.keyCode===229)return;
+  if(e.key==='Tab'){e.preventDefault();if(mode==='free')complete();return}
+  if(e.ctrlKey&&(e.key==='c'||e.key==='C')){e.preventDefault();if(mode!=='busy'){line(`${$('ps1').textContent}${cli.value}^C`,'d');cli.value=''}return}
+  if(e.key==='ArrowUp'){e.preventDefault();if(hi>0){hi--;cli.value=hist[hi]}return}
+  if(e.key==='ArrowDown'){e.preventDefault();hi=Math.min(hist.length,hi+1);cli.value=hist[hi]||'';return}
+  if(e.key==='Enter'){e.preventDefault();if(mode==='busy')return;submit(cli.value)}});
+out.addEventListener('pointerdown',e=>{if(e.target.closest('button,a'))return;if(mode==='script')hit();else if(mode!=='busy')cli.focus()});
+$('enterBtn').addEventListener('click',enter);
+let taps=[];$('title').addEventListener('pointerdown',e=>{e.stopPropagation();const now=performance.now();taps=taps.filter(t=>now-t<2000);taps.push(now);
+  if(taps.length>=5){taps=[];if((mode==='script'&&!busy)||mode==='done')toFree()}});
+if(window.visualViewport){const vv=visualViewport;const fit=()=>{term.style.bottom='auto';term.style.height=vv.height+'px'};vv.addEventListener('resize',fit)}
+
+async function begin(full){
+  if(full){try{await document.documentElement.requestFullscreen()}catch(err){}}
+  gen++;$('start').classList.remove('on');term.classList.add('on');active=true;rain(false);
+  out.innerHTML='';stage=0;typed=0;keys=0;busy=false;auto=false;spam=0;extra=0;awakeCount=0;awake=false;stamps=[];
+  FS=mkFS();curFS=FS;cwd=[];homeCwd=[];host='walker';hist=[];hi=0;failed=0;lastWx=null;code=0;
+  $('keys').textContent=0;$('en').textContent=10;progress();toScript();busy=true;const g=gen;
+  await lines([['Blue@walker terminal v4.0','c'],[touch?'画面を連打して、準備ができたら ENTER。':'Type anything. Press ENTER when the command is ready.','d'],['','']],120);
+  if(g!==gen)return;busy=false;t0=performance.now();render()}
+$('goFull').addEventListener('click',()=>begin(true));
+$('goWin').addEventListener('click',()=>begin(false));
+}
+</script>
+</body>
+</html>

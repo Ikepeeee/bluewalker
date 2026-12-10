@@ -457,7 +457,7 @@ function mkFS(){return{ch:{
   'top_secret':{lock:/^aka(i)?-?manju$/i,ch:{
     'mission.txt':F('【最終任務】\n敵組織が通信に使っている静止衛星を特定し、制御を奪取せよ。\n衛星の位置は、送信データが辿ったルートから割り出すこと。\n\ndeeper/ の鍵は、その衛星が観測している「明日の天気」をローマ字で。\n（hare / kumori / ame / yuki）'),
     'geo36e.key':F('-----BEGIN FAKE UPLINK KEY-----\nR0VPLTM2RSBpcyBqdXN0IGEgd2VhdGhlciBzYXQ=\n-----END FAKE UPLINK KEY-----'),
-    'members.csv':F('name,codename,status\n██████,███,ACTIVE\n████,█████,ACTIVE\n███████,██,ACTIVE\n※全員黒塗りです'),
+    'members.csv':Object.assign(F('-----BEGIN BEPPAN ENCRYPTED FILE-----\nVTJGc2RHVmtYMSt2R2x1ZUB3YWxrZXIvQkVQUEFOLz\nk3cm9vdHMvbWVtYmVycy5jc3YvYWVzLTI1Ni1nY20v\nTk9UX0FfUkVBTF9DSVBIRVJfSlVTVF9BX0pPS0U9PQ\n-----END BEPPAN ENCRYPTED FILE-----\n(encrypted: decrypt members.csv)'),{enc:['name,codename,unit,status','████ ████,LEADER,指揮,ACTIVE','████ ████,SNIPER,狙撃,ACTIVE','████ ████,MEDIC,医療,ACTIVE','████ ████,DRIVER,輸送,ACTIVE','████ ████,GHOST,潜入,MIA','blue@walker,BLUE,電子戦,NEW']}),
     'manju_recipe.txt':F('赤い饅頭の作り方\n1. 普通の饅頭を用意する\n2. 赤くする\n3. そっと置く'),
     'enemy_hq.key':F('-----BEGIN FAKE KEY-----\nbm90IGEgcmVhbCBrZXkgOik=\n-----END FAKE KEY-----\n（この鍵があると enemy-hq に ssh できます）'),
     'deeper':{lock:/^(hare|kumori|ame|yuki)$/i,ch:{'final.txt':F('最深部の機密:\nここまで来たあなたは、たぶん暇です。\n明日の天気を見て、早めに寝ましょう。\n\n> curl wttr.in')}}}}}}}
@@ -601,7 +601,11 @@ async function exec(s,g){
     await bar('verifying key',900,'c');if(g!==gen)return 0;
     if(n.lock.test(a[1])){n.lock=null;failed=0;await big('ACCESS GRANTED',`${a[0]} を解錠しました`,1300);line(`${a[0]}/ に入れるようになりました`,'g');return 0}
     line('ACCESS DENIED','r');if(++failed>=2)line('ヒント: ls -la で隠しファイルを探してみては','d');return 1}
-  case 'decrypt':{const n=node(resolve(a[0]||''));if(!a[0]||!n||n.ch){line('decrypt: ファイルを指定してください','r');return 1}
+  case 'decrypt':{if(!a[0]){line('decrypt: ファイルを指定してください','r');return 1}const dp=resolve(a[0]);if(locked(dp.slice(0,-1))){line(`decrypt: ${a[0]}: Permission denied`,'r');return 1}
+    const n=node(dp);if(!n||n.ch){line(`decrypt: ${a[0]}: No such file`,'r');return 1}
+    if(n.enc){line('cipher: AES-256-GCM (BEPPAN-v2)','d');await bar('deriving key',900,'c');await bar('decrypting',1400,'c');line('');
+      for(const r of n.enc)await decrypt(r,r.startsWith('blue@')?1100:420,r.startsWith('blue@')?'y':r.startsWith('name')?'d':'w');
+      line('');line('integrity: OK   rows: '+(n.enc.length-1),'g');return 0}
     await bar('decrypting',1200,'c');await decrypt(a[0].endsWith('wish.db')?'「明日の天気が知りたい」':'このファイルは暗号化されていません',1200);return 0}
   case 'kill':case 'pkill':case 'killall':{const t=a.filter(x=>!x.startsWith('-'));if(!t.length){line(`usage: ${c} [-9] <pid>`,'d');return 2}
     const pid=Number(t[0]);const i=PROCS.findIndex(p=>p[0]===pid||(isNaN(pid)&&p[3].startsWith(t[0])));

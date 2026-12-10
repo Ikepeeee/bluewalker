@@ -64,6 +64,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offse
 .dir{color:#7fb2ff;font-weight:700}.lock{color:var(--red)}
 .big{font-size:clamp(20px,4vw,34px);font-weight:800;color:var(--ok);text-shadow:0 0 14px #7dffb088}
 .prompt{padding:10px max(3vw,14px) 16px;color:#fff;border-top:1px solid #0f2a52;display:flex;gap:12px;align-items:center}
+#out .prompt{padding:0;border:0;gap:0;min-height:1.5em}#out .prompt .hint,#out .prompt #enterBtn{display:none}
 .prompt .cmd{flex:1;display:flex;flex-wrap:wrap;white-space:pre-wrap;word-break:break-all}
 #ps1{white-space:pre}
 #cli{display:none;flex:1 1 8em;background:transparent;border:0;color:#fff;font:inherit;font-size:16px;outline:none;padding:0;caret-color:var(--cyan)}
@@ -155,7 +156,10 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offse
 <script>
 {
 const $=id=>document.getElementById(id);
-const out=$('out'),typedEl=$('typed'),hint=$('hint'),flash=$('flash'),term=$('term'),cli=$('cli');
+const out=$('out'),typedEl=$('typed'),hint=$('hint'),flash=$('flash'),term=$('term'),cli=$('cli'),promptEl=$('prompt');
+const put=el=>{if(promptEl.parentNode===out)out.insertBefore(el,promptEl);else out.appendChild(el)};
+function inlinePrompt(on){if(on){out.appendChild(promptEl);term.classList.add('inline')}else{term.insertBefore(promptEl,flash);term.classList.remove('inline')}promptEl.style.visibility='';out.scrollTop=out.scrollHeight}
+function clearOut(){out.innerHTML='';if(term.classList.contains('inline'))out.appendChild(promptEl)}
 const touch=matchMedia('(pointer:coarse)').matches;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
@@ -167,7 +171,7 @@ const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},se
 let cap=null;
 function line(t='',cls=''){const d=document.createElement('div');d.className='l '+cls;d.textContent=t;
   if(cap){cap.push(d);return d}
-  out.appendChild(d);while(out.children.length>500)out.firstChild.remove();out.scrollTop=out.scrollHeight;return d}
+  put(d);while(out.children.length>500&&out.firstChild!==promptEl)out.firstChild.remove();out.scrollTop=out.scrollHeight;return d}
 async function lines(arr,gap=60){for(const [t,c] of arr){line(t,c);if(gap)await sleep(gap)}}
 async function bar(label,ms,cls='g'){const d=line('',cls);const n=24,steps=20;
   for(let i=0;i<=steps;i++){const f=Math.round(n*i/steps);d.textContent=`${label.padEnd(22)} [${'█'.repeat(f)}${'░'.repeat(n-f)}] ${String(Math.round(100*i/steps)).padStart(3)}%`;await sleep(ms/steps)}}
@@ -237,7 +241,7 @@ async function showWx(key,final){
   fillWx(el,w);
   el.querySelectorAll('.cities button').forEach(b=>b.addEventListener('click',async()=>{store.set('bw-city',b.dataset.k);fillWx(el,await getWx(b.dataset.k))}));
   if(final)el.querySelector('.again').addEventListener('click',()=>{if(mode!=='busy')begin(false)});
-  if(cap){cap.push(el);return}out.appendChild(el);out.scrollTop=out.scrollHeight}
+  if(cap){cap.push(el);return}put(el);out.scrollTop=out.scrollHeight}
 
 
 async function traceRoute(){
@@ -432,10 +436,10 @@ let FS=mkFS(),cwd=[],hist=[],hi=0,vimTry=0,failed=0,host='walker',curFS=FS,homeC
 const pathStr=p=>'~'+(p.length?'/'+p.join('/'):'');
 let root=false,suFrom=null;
 function setPs1(){$('ps1').textContent=`${root?'root':'blue'}@${host}:${pathStr(cwd)}${root?'#':'$'} `}
-async function startSu(from){suFrom=from;auto=false;term.classList.add('free');hint.textContent='';hint.classList.remove('ready');
+async function startSu(from){suFrom=from;auto=false;term.classList.add('free');inlinePrompt(true);promptEl.style.visibility='hidden';hint.textContent='';hint.classList.remove('ready');
   cli.type='text';cli.value='';mode='busy';await sleep(300);root=true;mode='free';
   await lines([['[*] authentication accepted','g'],['[*] privilege escalated: uid=0(root) gid=0(root) groups=0(root),666(beppan)','g'],["[*] type 'help' for commands, 'exit' to drop privileges, 'hack' to resume the script",'d']],120);
-  $('mode').textContent='root · pts/1';setPs1();cli.focus()}
+  $('mode').textContent='root · pts/1';setPs1();promptEl.style.visibility='';out.scrollTop=out.scrollHeight;cli.focus()}
 function node(p){let n=curFS;for(const k of p){if(!n.ch||!n.ch[k])return null;n=n.ch[k]}return n}
 function resolve(arg){if(!arg)return cwd.slice();if(arg==='~')return[];let p=arg.startsWith('~')?[]:cwd.slice();
   for(const part of arg.replace(/^~\/?/,'').split('/')){if(!part||part==='.')continue;if(part==='..')p.pop();else p.push(part)}return p}
@@ -443,9 +447,9 @@ function locked(p){let n=curFS;for(const k of p){n=n.ch&&n.ch[k];if(!n)return nu
 const CHIPS=['help','ls -a','cat readme.txt','netmap','curl wttr.in','neofetch','hack'];
 $('chips').innerHTML=CHIPS.map(c=>`<button>${c}</button>`).join('');
 $('chips').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{if(mode==='free')submit(b.textContent)}));
-function toFree(msg=true){mode='free';auto=false;fCount=0;term.classList.add('free');$('mode').textContent=root?'root · pts/1':'pts/1 · interactive';
+function toFree(msg=true){mode='free';auto=false;fCount=0;term.classList.add('free');inlinePrompt(true);$('mode').textContent=root?'root · pts/1':'pts/1 · interactive';
   hint.textContent='';hint.classList.remove('ready');setPs1();if(msg){line('^C','d');line('[!] script interrupted','r');line(`[*] spawning interactive shell ... done (pts/1, uid=1000(blue))`,'g');line("[*] type 'help' for commands, 'hack' to resume the script",'d')}cli.value='';cli.focus()}
-function toScript(){mode='script';cli.type='text';term.classList.remove('free');$('ps1').textContent='blue@walker:~$ ';$('mode').textContent='';cli.blur();render()}
+function toScript(){mode='script';cli.type='text';term.classList.remove('free');inlinePrompt(false);$('ps1').textContent='blue@walker:~$ ';$('mode').textContent='';cli.blur();render()}
 let drops=[];
 function rain(on){drops.forEach(d=>d.remove());drops=[];if(!on)return;
   for(let i=0;i<90;i++){const d=document.createElement('i');d.className='drop';d.style.left=Math.random()*100+'%';
@@ -495,10 +499,10 @@ async function run(raw){
     else{line(`E492: Not an editor command: ${s}`,'r');if(/help|esc/i.test(s)||++vimTry>=3)line('vim の終了方法を検索しています…… ヒント: :q','d')}return}
   const pi=s.indexOf('|');let pat=null;
   if(pi>0){const m=s.slice(pi+1).trim().match(/^grep\s+(?:-i\s+)?(.+)$/);if(!m){line('bash: パイプは grep だけ対応しています','r');code=1;return}pat=m[1].replace(/^["']|["']$/g,'');s=s.slice(0,pi).trim();cap=[]}
-  mode='busy';
-  try{code=await exec(s,g)}finally{
+  mode='busy';promptEl.style.visibility='hidden';
+  try{code=await exec(s,g)}finally{promptEl.style.visibility='';out.scrollTop=out.scrollHeight;
     if(cap){const got=cap;cap=null;const hits=got.filter(e=>e.textContent.toLowerCase().includes(pat.toLowerCase()));
-      hits.forEach(e=>{out.appendChild(e)});code=hits.length?0:1;out.scrollTop=out.scrollHeight}
+      hits.forEach(e=>{put(e)});code=hits.length?0:1;out.scrollTop=out.scrollHeight}
     if(g===gen&&mode==='busy')mode='free'}}
 
 async function exec(s,g){
@@ -536,13 +540,13 @@ async function exec(s,g){
   case 'id':line(root?'uid=0(root) gid=0(root) groups=0(root),666(beppan)':'uid=1000(blue) gid=1000(blue) groups=1000(blue)');return 0;
   case 'uname':line(a.includes('-a')?`Linux ${host} 6.6.6-beppan #1 SMP PREEMPT_DYNAMIC Sun Jul 16 21:00:00 JST 2023 x86_64 GNU/Manju`:'Linux');return 0;
   case 'neofetch':case 'fastfetch':{const L=['     .-"""""-.   ','   .\'  BEPPAN \'. ','  (   ◉     ◉   )','   \'.   ___   .\' ','     \'-.___.-\'   ','                 ','                 '];
-    const R=[['blue@'+host,'w'],['---------------','d'],['OS: BeppanOS 4.0 (Codename: Manju)',''],['Kernel: 6.6.6-beppan',''],['Uptime: 3 days (no sleep)',''],['Shell: bash (typing ∞ wpm)',''],[`Fuel: 栄養ドリンク ×${rnd(3,9)}, リンゴ ×1`,'']];
+    const R=[[(root?'root@':'blue@')+host,'w'],['---------------','d'],['OS: BeppanOS 4.0 (Codename: Manju)',''],['Kernel: 6.6.6-beppan',''],['Uptime: 3 days (no sleep)',''],['Shell: bash (typing ∞ wpm)',''],[`Fuel: 栄養ドリンク ×${rnd(3,9)}, リンゴ ×1`,'']];
     L.forEach((l,i)=>{const d=line('');const x=document.createElement('span');x.className='red';x.textContent=l+'  ';const y=document.createElement('span');y.className=R[i][1];y.textContent=R[i][0];d.append(x,y)});return 0}
   case 'date':{const t=new Date(),n=new Date(t);n.setDate(t.getDate()+(7-t.getDay())%7);n.setHours(21,0,0,0);if(n<=t)n.setDate(n.getDate()+7);
     const m=Math.round((n-t)/60000);line(t.toLocaleString('ja-JP'));line(`日曜21時まで あと ${Math.floor(m/1440)}日${Math.floor(m%1440/60)}時間${m%60}分`,'c');return 0}
   case 'ps':[['PID','TTY','TIME','CMD'],['1','?','00:00:01','init'],['412','pts/0','13:37:00','blue_walker --mode genius'],['413','pts/0','00:42:00','energy_drink_daemon'],['520','pts/0','00:00:07','apple_eater'],['666','?','00:00:00','enemy_hacker <defunct>'],['777','?','99:99:99','red_manju_watcher'],['999','pts/0','00:00:01','forecast_fetcher --priority MAX']].forEach(([p,t,ti,n])=>line(`${p.padStart(5)} ${t.padEnd(6)} ${ti}  ${n}`,'d'));return 0;
   case 'history':hist.forEach((h,i)=>line(`${String(i+1).padStart(5)}  ${h}`,'d'));return 0;
-  case 'clear':out.innerHTML='';return 0;
+  case 'clear':clearOut();return 0;
   case 'echo':line(a.join(' ').replace(/\$\?/g,code).replace(/\$USER/g,'blue').replace(/\$HOME/g,'/home/blue').replace(/\$SHELL/g,'/bin/bash').replace(/\$HOSTNAME/g,host).replace(/^["']|["']$/g,''));return 0;
   case 'man':{if(!a[0]){line('What manual page do you want?');line('For example, try \'man man\'.','d');return 1}const h=HELP.find(([k])=>k.split(/[\s/]+/).includes(a[0]));
     [[`${a[0].toUpperCase()}(1)          Beppan Manual          ${a[0].toUpperCase()}(1)`,'w'],['NAME','w'],[`       ${a[0]} - ${h?h[1]:'詳細は機密です'}`,''],['SYNOPSIS','w'],[`       ${h?h[0]:a[0]+' [OPTION]...'}`,''],
@@ -602,7 +606,7 @@ async function exec(s,g){
 /* ---------- 入力 ---------- */
 document.addEventListener('keydown',e=>{
   if(!active)return;
-  if(e.ctrlKey&&(e.key==='l'||e.key==='L')&&mode!=='script'){e.preventDefault();out.innerHTML='';return}
+  if(e.ctrlKey&&(e.key==='l'||e.key==='L')&&mode!=='script'){e.preventDefault();clearOut();return}
   if(mode==='done'){if(e.ctrlKey&&(e.key==='c'||e.key==='C')){e.preventDefault();toFree();return}
     if(e.key==='Enter'&&seq.endsWith('su -')){e.preventDefault();seq='';line('','p').innerHTML='<span class="u">blue@walker:~$ </span>su -';startSu('done');return}
     if(e.key.length===1&&!e.ctrlKey&&!e.metaKey)seq=(seq+e.key.toLowerCase()).slice(-8);return}
@@ -633,7 +637,7 @@ async function begin(full){
   if(full){try{await document.documentElement.requestFullscreen()}catch(err){}}
   if(gp)gp.then(h=>{if(h){HERE=h;CITIES.here=['現在地付近',h.lat,h.lon]}});
   gen++;$('start').classList.remove('on');term.classList.add('on');active=true;rain(false);
-  out.innerHTML='';stage=0;typed=0;keys=0;busy=false;auto=false;spam=0;extra=0;awakeCount=0;awake=false;stamps=[];
+  inlinePrompt(false);out.innerHTML='';stage=0;typed=0;keys=0;busy=false;auto=false;spam=0;extra=0;awakeCount=0;awake=false;stamps=[];
   root=false;cli.type='text';FS=mkFS();curFS=FS;cwd=[];homeCwd=[];host='walker';hist=[];hi=0;failed=0;lastWx=null;code=0;
   $('keys').textContent=0;$('en').textContent=10;progress();toScript();busy=true;const g=gen;
   await lines([['Blue@walker terminal v4.0','c'],[touch?'画面を連打して、準備ができたら ENTER。':'Type anything. Press ENTER when the command is ready.','d'],['','']],120);

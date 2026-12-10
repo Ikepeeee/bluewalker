@@ -518,7 +518,7 @@ async function breach(h){const s=HOSTS[h];
   line(`ED25519 key fingerprint is SHA256:${fp()}.`,'d');
   await bar('handshake spoofing',700,'c');await bar('bypassing auth',900);
   if(h==='enemy-hq'){line('!! INTRUSION COUNTERMEASURE DETECTED','r');await dump(6,20);await bar('evading countermeasure',900,'r')}
-  if(h==='koan'){line('!! TRACE-BACK DETECTED — 逆探知されています','r');await dump(6,20);await bar('spoofing origin',900,'r');await bar('wiping access log',900,'r');line('[*] 痕跡を偽装しました（たぶん）','y')}
+  if(h==='koan'){line('!! TRACE-BACK DETECTED — 逆探知されています','r');await dump(6,20);await bar('spoofing origin',900,'r');await bar('wiping access log',900,'r');line('[*] origin spoofed / access log wiped','g')}
   await decrypt(`SESSION KEY: ${fp().slice(0,24)}`,700,'c');
   await big('ACCESS GRANTED',`${h} に侵入しました`,1200);
   homeCwd=cwd;host=h;curFS=s.fs;cwd=[];line(`Last login: ${new Date().toDateString()} from 2001:db8:36e::7`,'d');line(s.banner,'w');line('exit で手元の端末に戻ります','d');setPs1()}
@@ -589,14 +589,14 @@ async function exec(s,g){
     if(a[0].startsWith('/root/')){if(!root){line(`cat: ${a[0]}: Permission denied`,'r');return 1}if(a[0]==='/root/README'){line('ここまで来たなら、もう立派な別班です。');return 0}line(`cat: ${a[0]}: No such file or directory`,'r');return 1}
     const p=resolve(a[0]);const lk=locked(p.slice(0,-1));if(lk){line(`cat: ${a[0]}: Permission denied`,'r');return 1}const n=node(p);
     if(!n){line(`cat: ${a[0]}: No such file or directory`,'r');return 1}if(n.ch){line(`cat: ${a[0]}: Is a directory`,'r');return 1}
-    if(n.wx){await showWx(store.get('bw-city')||'tokyo',false);line('……気象衛星まで乗っ取った結果がこれです。','y');return 0}
+    if(n.wx){await showWx(store.get('bw-city')||'tokyo',false);if(!root)line('……気象衛星まで乗っ取った結果がこれです。','y');return 0}
     n.f.split('\n').forEach(t=>line(t));return 0}
   case 'unlock':{if(!a[0]){line('usage: unlock <dir> <key>','d');return 2}const p=resolve(a[0]);
     if(locked(p.slice(0,-1))){line(`unlock: ${a[0]}: 先に親ディレクトリを解錠してください`,'r');return 1}const n=node(p);
     if(!n||!n.ch){line(`unlock: ${a[0]}: 見つかりません`,'r');return 1}if(!n.lock){line('すでに解錠されています','d');return 0}
     if(a[1]==='--force'||a[1]==='-f'){if(!root){line('unlock: --force には root 権限が必要です','r');return 1}
       if(p[p.length-1]==='top_secret'){await bar('brute-forcing seal',1400,'r');line('[!] FAILED: 別班の封印は root より上位です','r');line('  ヒント: /etc/shadow','d');return 1}
-      line('!! ALARM: forced entry detected','r');await dump(8,20);await bar('overriding lock',1600,'r');n.lock=null;await big('FORCED ENTRY',`${a[0]} をこじ開けました`,1300);line('警報が鳴りましたが、気にしないことにしました。','y');return 0}
+      line('!! ALARM: forced entry detected','r');await dump(8,20);await bar('overriding lock',1600,'r');n.lock=null;await big('FORCED ENTRY',`${a[0]} をこじ開けました`,1300);return 0}
     if(!a[1]){line(`鍵が必要です: unlock ${a[0]} <key>`,'r');return 1}
     await bar('verifying key',900,'c');if(g!==gen)return 0;
     if(n.lock.test(a[1])){n.lock=null;failed=0;await big('ACCESS GRANTED',`${a[0]} を解錠しました`,1300);line(`${a[0]}/ に入れるようになりました`,'g');return 0}
@@ -607,24 +607,24 @@ async function exec(s,g){
     const pid=Number(t[0]);const i=PROCS.findIndex(p=>p[0]===pid||(isNaN(pid)&&p[3].startsWith(t[0])));
     if(i<0){line(`bash: kill: (${t[0]}) - No such process`,'r');return 1}const pr=PROCS[i];
     if(!root&&pr[1]==='?'){line(`bash: kill: (${pr[0]}) - Operation not permitted`,'r');line('  （root なら……）','d');return 1}
-    if(pr[0]===1){line('init を殺したら、この世界が終わります。やめておきましょう。','y');return 1}
-    if(pr[0]===412){line('自分を消すのはやめましょう。','y');return 1}
+    if(pr[0]===1){line(root?'bash: kill: (1) - Operation not permitted':'init を殺したら、この世界が終わります。やめておきましょう。',root?'r':'y');return 1}
+    if(pr[0]===412){line(root?'bash: kill: (412) - Operation not permitted':'自分を消すのはやめましょう。',root?'r':'y');return 1}
     if(pr[0]===777){line(`kill -9 ${pr[0]} ...`,'d');await sleep(500);line('red_manju_watcher は kill できません（不死）','r');await manju();return 1}
-    if(pr[0]===999){line('forecast_fetcher を止めると、明日の天気が分からなくなります。それでも？ ……やめておきました。','y');return 1}
+    if(pr[0]===999&&!root){line('forecast_fetcher を止めると、明日の天気が分からなくなります。それでも？ ……やめておきました。','y');return 1}
     if(pr[0]===666){await bar('sending SIGKILL',700,'r');PROCS.splice(i,1);await big('TERMINATED','enemy_hacker を排除しました',1200);line('[666] enemy_hacker: Killed','g');return 0}
-    PROCS.splice(i,1);line(`[${pr[0]}] ${pr[3]}: Killed`,'g');if(pr[0]===413)line('……栄養ドリンクが切れました。','y');if(pr[0]===520)line('……リンゴを食べ終えました。','y');return 0}
+    PROCS.splice(i,1);line(`[${pr[0]}] ${pr[3]}: Killed`,'g');if(!root&&pr[0]===413)line('……栄養ドリンクが切れました。','y');if(!root&&pr[0]===520)line('……リンゴを食べ終えました。','y');return 0}
   case 'systemctl':case 'service':{const act=a[0],unit=(a[1]||'').replace(/\.service$/,'');
     if(!act){line(`usage: ${c} <start|stop|status> <unit>`,'d');return 1}
     if(unit!=='geo-36e'&&unit!=='geo36e'){line(`Unit ${unit||'?'}.service could not be found.`,'r');line('  （ヒント: geo-36e）','d');return 5}
     if(act==='status'){[['● geo-36e.service - Geostationary Satellite GEO-36E uplink','w'],[`     Loaded: loaded (/etc/systemd/system/geo-36e.service; enabled)`,''],[`     Active: ${satDown?'inactive (dead)':'active (running) since 2016-11-02; 10 years ago'}`,satDown?'r':'g'],['   Main PID: 3600 (geo36e)',''],['     Orbit: GEO 140.7°E / 35,786 km',''],['     Payload: AHI imager (visible / infrared)','']].forEach(([t,k])=>line(t,k));return 0}
     if(!root){line('Failed to '+act+' geo-36e.service: Interactive authentication required.','r');line('  （root なら……）','d');return 1}
     if(act==='stop'){if(satDown){line('すでに停止しています','d');return 0}await bar('sending stop command to GEO-36E',1200,'r');await spin('waiting for satellite ack',900,'ok','r');satDown=true;
-      await big('SATELLITE OFFLINE','静止衛星 GEO-36E を停止しました',1400);line('[!] 気象データの配信が止まりました。','r');await sleep(500);line('……明日の傘は、自己判断でお願いします。','y');return 0}
+      await big('SATELLITE OFFLINE','静止衛星 GEO-36E を停止しました',1400);line('[!] 気象データの配信が止まりました。','r');return 0}
     if(act==='start'||act==='restart'){satDown=false;await bar('booting GEO-36E',1000);line('GEO-36E を再起動しました。気象データの配信を再開します。','g');return 0}
     line(`Unknown command verb ${act}.`,'r');return 1}
   case 'shutdown':case 'reboot':case 'poweroff':case 'halt':{if(!root){line(`${c}: must be superuser.`,'r');return 1}
     line('Broadcast message from root@walker: The system is going down NOW!','r');await sleep(600);term.classList.add('dark');await sleep(1400);term.classList.remove('dark');
-    line('……別班は、眠らない。','w');return 0}
+    line('[  OK  ] Reached target Multi-User System.','g');line('System is back online.','g');return 0}
   case 'whoami':if(root){line('root');return 0}line('blue');line('（またの名を blue@walker。本名: ██████）','d');return 0;
   case 'su':if(root){line('すでに root です','d');return 0}await startSu('free');return 0;
   case 'id':line(root?'uid=0(root) gid=0(root) groups=0(root),666(beppan)':'uid=1000(blue) gid=1000(blue) groups=1000(blue)');return 0;
@@ -663,7 +663,7 @@ async function exec(s,g){
   case 'curl':{if(!a[0]||!a[0].startsWith('wttr.in')){line(`curl: (6) Could not resolve host: ${a[0]||''}`,'r');line('  外部への通信は別班が遮断しています（wttr.in を除く）','d');return 6}
     if(satDown){line('curl: (7) GEO-36E が停止中のため、予報を取得できません','r');line('  （systemctl start geo-36e で再開できます）','d');return 7}
     const city=(a[0].split('/')[1]||'tokyo').toLowerCase();if(!CITIES[city])line(`${city} は対象外なので東京を表示します`,'d');
-    await showWx(city,false);line(stage<S.length?'……最初からこれでよかった。':'……最初からこれでよかったのでは。','y');return 0}
+    await showWx(city,false);if(!root)line(stage<S.length?'……最初からこれでよかった。':'……最初からこれでよかったのでは。','y');return 0}
   case 'netmap':line('Scanning fictional network 2001:db8::/32 ...','d');
     for(const [h,s] of Object.entries(HOSTS)){await sleep(220);line(`  ${s.ip.padEnd(22)} ${h.padEnd(14)} ${String(rnd(...s.ping)).padStart(5)}ms  ${s.needRoot?'[要: root]':s.needKey?'[要: 認証鍵]':'OPEN'}`,s.needKey||s.needRoot?'r':'g')}
     line('ssh <host> で侵入できます（すべて架空のサーバーです）','d');return 0;
@@ -672,13 +672,13 @@ async function exec(s,g){
     if(!HOSTS[h]){line(`ssh: Could not resolve hostname ${h}: Name or service not known`,'r');line('  netmap で侵入先を探せます','d');return 255}
     if(HOSTS[h].needRoot&&!root){line(`blue@${h}: Permission denied (publickey,keyboard-interactive).`,'r');line('  （権限が足りないようです）','d');return 255}
     if(HOSTS[h].needKey&&FS.ch.top_secret.lock){if(!root){line(`blue@${h}: Permission denied (publickey).`,'r');line('  鍵は top_secret/ のどこかにあるようです','d');return 255}
-      line(`root@${h}: Permission denied (publickey).`,'r');await sleep(400);line('[*] 鍵なしで強行突破します（root）','y');await bar('forging credentials',1200,'r');await bar('overwhelming countermeasure',1200,'r')}
+      line(`root@${h}: Permission denied (publickey).`,'r');await sleep(400);line('[*] forcing entry without key','r');await bar('forging credentials',1200,'r');await bar('overwhelming countermeasure',1200,'r')}
     await breach(h);return 0}
   case 'ping':{const h=a.filter((x,i)=>!x.startsWith('-')&&!/^-[cwi]$/.test(a[i-1]||'')).pop();const s=HOSTS[h]||(h==='localhost'?{ip:'::1',ping:[0,1]}:null);
     if(!s){line(`ping: ${h||''}: Name or service not known`,'r');return 2}line(`PING ${h}(${s.ip}) 56 data bytes`);
     const ts=[];for(let i=1;i<=4;i++){const t=rnd(...s.ping)+Math.random();ts.push(t);await sleep(Math.min(t,900));line(`64 bytes from ${s.ip}: icmp_seq=${i} ttl=64 time=${t.toFixed(1)} ms`);if(g!==gen)return 0}
     line(`--- ${h} ping statistics ---`);line(`4 packets transmitted, 4 received, 0% packet loss`);
-    line(`rtt min/avg/max = ${Math.min(...ts).toFixed(1)}/${(ts.reduce((x,y)=>x+y)/4).toFixed(1)}/${Math.max(...ts).toFixed(1)} ms`);if(h==='moon-base')line('（月まで往復 約2.5秒。光の速さでもこれです）','d');return 0}
+    line(`rtt min/avg/max = ${Math.min(...ts).toFixed(1)}/${(ts.reduce((x,y)=>x+y)/4).toFixed(1)}/${Math.max(...ts).toFixed(1)} ms`);if(h==='moon-base'&&!root)line('（月まで往復 約2.5秒。光の速さでもこれです）','d');return 0}
   case 'traceroute':{const h=a[0];if(!HOSTS[h]){line(`traceroute: unknown host ${h||''}`,'r');return 1}line(`traceroute to ${h} (${HOSTS[h].ip}), 30 hops max, 80 byte packets`);
     const hops=h==='moon-base'?['router.home (2001:db8:1::1)','* * *','isp-tokyo.example (2001:db8:10::1)','stratosphere-relay.example (2001:db8:5:7::77)','iss-gateway.orbit (2001:db8:400::1)','* * *','rabbit-mochi.moon (2001:db8:384:400::fe)','moon-base (2001:db8:384:400::1)']
       :['router.home (2001:db8:1::1)','* * *','beppan-relay.example (2001:db8:be::9)',`${h} (${HOSTS[h].ip})`];

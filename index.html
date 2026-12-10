@@ -432,11 +432,8 @@ let FS=mkFS(),cwd=[],hist=[],hi=0,vimTry=0,failed=0,host='walker',curFS=FS,homeC
 const pathStr=p=>'~'+(p.length?'/'+p.join('/'):'');
 let root=false,suFrom=null;
 function setPs1(){$('ps1').textContent=`${root?'root':'blue'}@${host}:${pathStr(cwd)}${root?'#':'$'} `}
-function startSu(from){suFrom=from;auto=false;mode='pw';term.classList.add('free');hint.textContent='';hint.classList.remove('ready');
-  $('ps1').textContent='Password: ';cli.type='password';cli.value='';cli.focus()}
-async function finishSu(v){cli.type='text';cli.value='';line('Password: ','d');
-  if(!v){line('su: Authentication failure','r');if(suFrom==='script')toScript();else{mode='free';setPs1()}return}
-  mode='busy';await sleep(600);root=true;mode='free';
+async function startSu(from){suFrom=from;auto=false;term.classList.add('free');hint.textContent='';hint.classList.remove('ready');
+  cli.type='text';cli.value='';mode='busy';await sleep(300);root=true;mode='free';
   await lines([['[*] authentication accepted','g'],['[*] privilege escalated: uid=0(root) gid=0(root) groups=0(root),666(beppan)','g'],["[*] type 'help' for commands, 'exit' to drop privileges, 'hack' to resume the script",'d']],120);
   $('mode').textContent='root · pts/1';setPs1();cli.focus()}
 function node(p){let n=curFS;for(const k of p){if(!n.ch||!n.ch[k])return null;n=n.ch[k]}return n}
@@ -535,7 +532,7 @@ async function exec(s,g){
   case 'decrypt':{const n=node(resolve(a[0]||''));if(!a[0]||!n||n.ch){line('decrypt: ファイルを指定してください','r');return 1}
     await bar('decrypting',1200,'c');await decrypt(a[0].endsWith('wish.db')?'「明日の天気が知りたい」':'このファイルは暗号化されていません',1200);return 0}
   case 'whoami':if(root){line('root');return 0}line('blue');line('（またの名を Blue@walker。本名: ██████）','d');return 0;
-  case 'su':if(root){line('すでに root です','d');return 0}startSu('free');return 0;
+  case 'su':if(root){line('すでに root です','d');return 0}await startSu('free');return 0;
   case 'id':line(root?'uid=0(root) gid=0(root) groups=0(root),666(beppan)':'uid=1000(blue) gid=1000(blue) groups=1000(blue)');return 0;
   case 'uname':line(a.includes('-a')?`Linux ${host} 6.6.6-beppan #1 SMP PREEMPT_DYNAMIC Sun Jul 16 21:00:00 JST 2023 x86_64 GNU/Manju`:'Linux');return 0;
   case 'neofetch':case 'fastfetch':{const L=['     .-"""""-.   ','   .\'  BEPPAN \'. ','  (   ◉     ◉   )','   \'.   ___   .\' ','     \'-.___.-\'   ','                 ','                 '];
@@ -609,7 +606,7 @@ document.addEventListener('keydown',e=>{
   if(mode==='done'){if(e.ctrlKey&&(e.key==='c'||e.key==='C')){e.preventDefault();toFree();return}
     if(e.key==='Enter'&&seq.endsWith('su -')){e.preventDefault();seq='';line('','p').innerHTML='<span class="u">blue@walker:~$ </span>su -';startSu('done');return}
     if(e.key.length===1&&!e.ctrlKey&&!e.metaKey)seq=(seq+e.key.toLowerCase()).slice(-8);return}
-  if(mode!=='script'){if((mode==='free'||mode==='vim'||mode==='pw')&&e.target!==cli)cli.focus();return}
+  if(mode!=='script'){if((mode==='free'||mode==='vim')&&e.target!==cli)cli.focus();return}
   if(auto){auto=false;line('>> 手動操作に戻りました','d')}
   if(e.ctrlKey&&(e.key==='c'||e.key==='C')){e.preventDefault();if(!busy)toFree();return}
   if(e.key==='Enter'&&seq.endsWith('su -')&&!busy){e.preventDefault();seq='';line('','p').innerHTML='<span class="u">blue@walker:~$ </span>su -';startSu('script');return}
@@ -621,10 +618,10 @@ document.addEventListener('keydown',e=>{
 cli.addEventListener('keydown',e=>{
   if(e.isComposing||e.keyCode===229)return;
   if(e.key==='Tab'){e.preventDefault();if(mode==='free')complete();return}
-  if(e.ctrlKey&&(e.key==='c'||e.key==='C')){e.preventDefault();if(mode==='pw'){cli.type='text';cli.value='';line('Password: ^C','d');if(suFrom==='script')toScript();else{mode='free';setPs1()}return}if(mode!=='busy'){line(`${$('ps1').textContent}${cli.value}^C`,'d');cli.value=''}return}
+  if(e.ctrlKey&&(e.key==='c'||e.key==='C')){e.preventDefault();if(mode!=='busy'){line(`${$('ps1').textContent}${cli.value}^C`,'d');cli.value=''}return}
   if(e.key==='ArrowUp'){e.preventDefault();if(hi>0){hi--;cli.value=hist[hi]}return}
   if(e.key==='ArrowDown'){e.preventDefault();hi=Math.min(hist.length,hi+1);cli.value=hist[hi]||'';return}
-  if(e.key==='Enter'){e.preventDefault();if(mode==='busy')return;if(mode==='pw'){finishSu(cli.value);return}submit(cli.value)}});
+  if(e.key==='Enter'){e.preventDefault();if(mode==='busy')return;submit(cli.value)}});
 out.addEventListener('pointerdown',e=>{if(e.target.closest('button,a'))return;if(mode==='script')hit();else if(mode!=='busy')cli.focus()});
 $('enterBtn').addEventListener('click',enter);
 let taps=[];$('title').addEventListener('pointerdown',e=>{e.stopPropagation();const now=performance.now();taps=taps.filter(t=>now-t<2000);taps.push(now);

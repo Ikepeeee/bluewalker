@@ -280,10 +280,10 @@ async function traceRoute(){
     const x=c/(C-1)*W*1.3-W*.15+Math.sin(r*1.3+c*.7)*W*.03+(Math.random()-.5)*W/C*.35;
     const y=r/(R-1)*H*1.3-H*.15+Math.cos(c*1.1+r*.5)*H*.035+(Math.random()-.5)*H/R*.35;N.push({x,y})}
   const id=(r,c)=>r*C+c;
-  let r=rnd(2,R-3),c=1,vert=0;const path=[id(r,c)],seen=new Set(path);
-  while(c<C-2&&path.length<16){const opts=[];
+  let r=rnd(2,R-3),c=C-2,vert=0;const path=[id(r,c)],seen=new Set(path);
+  while(c>1&&path.length<16){const opts=[];
     if(vert<2){if(r>1&&!seen.has(id(r-1,c)))opts.push([r-1,c,1]);if(r<R-2&&!seen.has(id(r+1,c)))opts.push([r+1,c,1])}
-    const go=(!opts.length||Math.random()<.55)?[r,c+1,0]:pick(opts);[r,c]=go;vert=go[2]?vert+1:0;path.push(id(r,c));seen.add(id(r,c))}
+    const go=(!opts.length||Math.random()<.55)?[r,c-1,0]:pick(opts);[r,c]=go;vert=go[2]?vert+1:0;path.push(id(r,c));seen.add(id(r,c))}
   const hopNames=['relay.reykjavik','gw.tallinn','node.baku','edge.ulaanbaatar','mx.montevideo','ix.nairobi','core.singapore','relay.lisbon','gw.anchorage','node.cairo','edge.lima','ix.helsinki','core.perth','relay.dakar','gw.oslo'];
   const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;const SEG=reduce?120:420;
   const th=ov.querySelector('.th b'),tt=ov.querySelector('.tt'),tlog=ov.querySelector('.tlog'),logs=[];

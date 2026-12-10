@@ -92,7 +92,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offse
 .trace{position:absolute;inset:0;z-index:7;background:radial-gradient(ellipse at 50% 45%,#1d5a96 0%,#0b2a4d 62%,#051427 100%);overflow:hidden}
 .trace canvas{position:absolute;inset:0;width:100%;height:100%}
 .th{position:absolute;left:16px;top:14px;font-weight:800;color:#fff;letter-spacing:.08em;text-shadow:0 0 8px #000}.th b{color:#ff7a5c;margin-left:10px}
-.tt.hot{color:#ff8a8a;text-shadow:0 0 16px #ff4d6d;animation:bl .3s steps(1) infinite}
+.tt.hot{color:#ff8a8a;text-shadow:0 0 22px #ff4d6d;font-size:clamp(40px,8vw,88px);transition:font-size .25s}
 .tt{position:absolute;right:16px;top:8px;font-size:clamp(22px,4vw,40px);font-weight:800;color:#e8f4ff;text-shadow:0 0 14px #5ee0ff;font-variant-numeric:tabular-nums}
 @media(max-width:600px){.tt{top:40px;left:16px;right:auto}}
 .tlog{position:absolute;left:16px;bottom:16px;font-size:12px;line-height:1.6;color:#d6ecff;white-space:pre;text-shadow:0 0 6px #000}
@@ -131,6 +131,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offse
 .cities{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
 .cities button{min-height:34px;padding:0 10px;border-radius:14px;border:1px solid #2a5a99;background:transparent;color:var(--ink);font-size:13px}
 .cities button[aria-pressed=true]{background:var(--cyan);color:var(--bg);border-color:var(--cyan)}
+.adv{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.adv div{border:1px solid #2a5a99;border-radius:4px;padding:8px 12px;background:#041a38}.adv b{display:block;color:var(--cyan);font-size:13px;margin-bottom:2px}.adv span{color:#fff;font-size:14px}
+@media(max-width:600px){.adv{grid-template-columns:minmax(0,1fr)}}
 .wnote{grid-column:1/-1;font-size:12px;color:var(--dim)}.wnote a{color:var(--cyan)}
 .score{grid-column:1/-1;color:#fff}
 .acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px}
@@ -246,11 +248,18 @@ async function getWx(key){
   catch(e){const t=new Date();t.setDate(t.getDate()+1);const o=Object.keys(CITIES).indexOf(key);
     return{key,name,real:false,m:t.getMonth()+1,d:t.getDate(),wd:t.getDay(),code:2,hi:14+o%3,lo:6+o%3,pop:10,hours:[[6,7],[9,10],[12,13],[15,14],[18,11],[21,8]]}}}
 let lastWx=null;
+function advice(w,kind){const a=[],p=w.pop,hi=w.hi,lo=w.lo;
+  a.push(['傘',p>=60?'必須です。大きめの傘を。':p>=30?'折りたたみ傘があると安心。':'いりません。']);
+  let c=hi>=28?'半袖で。日差し対策も忘れずに。':hi>=22?'半袖か薄手の長袖。羽織りがあると便利。':hi>=16?'長袖シャツにカーディガン程度。':hi>=10?'ジャケットやセーター。朝晩は冷えます。':hi>=5?'コートが必要。マフラーもあると安心。':'厚手のコートにマフラー、手袋も。';
+  if(hi-lo>=10)c+='寒暖差が大きいので、脱ぎ着しやすい服で。';if(kind==='snow')c+='足元は滑りにくい靴で。';a.push(['服装',c]);
+  a.push(['洗濯',kind==='rain'||kind==='snow'||p>=50?'部屋干しがおすすめ。':p>=30?'外干しは午前中だけに。':kind==='sun'||kind==='part'?(hi>=15?'外干し日和。よく乾きます。':'外干しOK。ただし乾きはゆっくり。'):'外干しできますが、乾きは遅め。']);
+  return a}
 function fillWx(el,w){const [txt,kind]=cond(w.code);lastWx=w;
   const art=el.querySelector('.art');art.textContent=ART[kind].join('\n');art.className='art'+(kind==='sun'?' sun':'');
   el.querySelector('.wday').textContent=`明日 ${w.m}月${w.d}日（${WD[w.wd]}） ${w.name}の天気`;
   el.querySelector('.wcond').textContent=txt;el.querySelector('.hi').textContent=w.hi+'°';el.querySelector('.lo').textContent='/ '+w.lo+'°';
   el.querySelector('.wsub').textContent=`降水確率 ${w.pop}%`;
+  el.querySelector('.adv').innerHTML=advice(w,kind).map(([k,v])=>`<div><b>${k}</b><span>${v}</span></div>`).join('');
   el.querySelector('.whours').innerHTML=w.hours.map(([h,c])=>`<div>${h}時<b>${Number.isFinite(c)?c+'°':'-'}</b></div>`).join('');
   el.querySelector('.wnote').innerHTML=w.real?'Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)':'天気を取得できなかったので、仮の予報を表示しています';
   el.querySelectorAll('.cities button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===w.key));
@@ -263,6 +272,7 @@ async function showWx(key,final){
   el.innerHTML=`<pre class="art"></pre><div><div class="wday"></div><div class="wcond"></div>
     <div class="wtemp"><span class="hi"></span><span class="lo"></span></div><div class="wsub"></div></div>
     <div class="whours"></div>
+    <div class="adv"></div>
     <div class="cities">${Object.entries(CITIES).map(([k,[n]])=>`<button data-k="${k}">${n}</button>`).join('')}</div>
     ${final?'<div class="score"></div><div class="acts"><a class="share" target="_blank" rel="noopener">Xでシェア</a><button class="again">もう一度ハッキングする</button></div>':''}
     <div class="wnote"></div>`;
@@ -289,9 +299,9 @@ async function traceRoute(){
   const hopNames=['relay.reykjavik','gw.tallinn','node.baku','edge.ulaanbaatar','mx.montevideo','ix.nairobi','core.singapore','relay.lisbon','gw.anchorage','node.cairo','edge.lima','ix.helsinki','core.perth','relay.dakar','gw.oslo'];
   const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches,sc=reduce?.3:1;
   /* 最初はゆっくり、途中で止まって探し、制限時間ギリギリで一気にたどる */
-  const nSeg=path.length-1,slowN=Math.max(2,Math.round(nSeg*.45)),STALL=1500*sc,dur=[],st=[0];
-  for(let i=0;i<nSeg;i++){dur.push((i<slowN?rnd(620,820):75)*sc);st.push(st[i]+dur[i]+(i+1===slowN?STALL:0))}
-  const TOTAL=st[nSeg],LIMIT=30;
+  const nSeg=path.length-1,slowN=Math.max(2,Math.round(nSeg*.45)),STALL=900*sc,dur=[],st=[0];
+  const fastN=nSeg-slowN;for(let i=0;i<nSeg;i++){const f=i<slowN?rnd(680,860):600-220*((i-slowN)/Math.max(1,fastN-1));dur.push(f*sc);st.push(st[i]+dur[i]+(i+1===slowN?STALL:0))}
+  const TOTAL=st[nSeg],LIMIT=TOTAL/1000+3.4;
   const th=ov.querySelector('.th b'),tt=ov.querySelector('.tt'),tlog=ov.querySelector('.tlog'),logs=[];
   let cx=N[path[0]].x,cy=N[path[0]].y,z=1,done=false,doneAt=0;const start=performance.now();
   const stopDrone=SFX.drone(TOTAL/1000+.2);let lastTock=-1;
@@ -306,7 +316,8 @@ async function traceRoute(){
       for(let i=0;i<R;i++)for(let j=0;j<C;j++){const p=N[id(i,j)];if(j<C-1){const q=N[id(i,j+1)];ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y)}if(i<R-1){const q=N[id(i+1,j)];ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y)}}
       ctx.stroke();ctx.fillStyle='#7fe8ff';for(const p of N){ctx.beginPath();ctx.arc(p.x,p.y,2.6,0,7);ctx.fill()}
       ctx.save();ctx.shadowColor='#ff4d2e';ctx.shadowBlur=18;ctx.strokeStyle='#ff6a3d';ctx.lineWidth=3.2;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(N[path[0]].x,N[path[0]].y);
-      for(let i=1;i<=seg;i++)ctx.lineTo(N[path[i]].x,N[path[i]].y);ctx.lineTo(hx,hy);ctx.stroke();
+      const lastIn=seg>=nSeg-1;for(let i=1;i<=Math.min(seg,nSeg-1);i++)ctx.lineTo(N[path[i]].x,N[path[i]].y);if(!lastIn)ctx.lineTo(hx,hy);ctx.stroke();
+      if(lastIn){const q=N[path[nSeg-1]];ctx.shadowColor='#9dff3c';ctx.strokeStyle='#c8ff5a';ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(hx,hy);ctx.stroke();ctx.shadowColor='#ff4d2e'}
       ctx.fillStyle='#ff8a5c';for(let i=0;i<=seg;i++){const p=N[path[i]];ctx.beginPath();ctx.arc(p.x,p.y,4.5,0,7);ctx.fill()}ctx.restore();
       const ph=(now%900)/900;
       if(!done){const tk=Math.floor(el/(fast?110:250));if(tk!==lastTock){lastTock=tk;SFX.tock(tk%4===0)}}
@@ -315,7 +326,7 @@ async function traceRoute(){
       else{const e=N[path[path.length-1]];const g=ctx.createRadialGradient(e.x,e.y,0,e.x,e.y,60+ph*14);g.addColorStop(0,'rgba(230,255,200,1)');g.addColorStop(.25,'rgba(140,255,120,.8)');g.addColorStop(1,'rgba(80,255,120,0)');
         ctx.fillStyle=g;ctx.beginPath();ctx.arc(e.x,e.y,74,0,7);ctx.fill()}
       while(logs.length<Math.min(seg,nSeg)){SFX.hop(fast);const i=logs.length;logs.push(`${String(i+1).padStart(2)}  ${hopNames[i%hopNames.length].padEnd(17)} ${rnd(20,280)}ms`);tlog.textContent=logs.slice(-6).join('\n');th.textContent=`hop ${i+1}/${path.length-1}`}
-      const left=Math.max(.42,LIMIT-(Math.min(el,TOTAL)/TOTAL)*(LIMIT-.42));tt.classList.toggle('hot',left<6);tt.textContent=`00:${String(Math.floor(left)).padStart(2,'0')}.${String(Math.floor(left%1*100)).padStart(2,'0')}`;
+      const left=LIMIT-Math.min(el,TOTAL)/1000;tt.classList.toggle('hot',left<6);tt.textContent=`00:${String(Math.floor(left)).padStart(2,'0')}.${String(Math.floor(left%1*100)).padStart(2,'0')}`;
       if(!done&&el>=TOTAL){stopDrone();SFX.lock();done=true;doneAt=now;ov.querySelector('.tdone').classList.add('on');th.textContent='LOCKED'}
       if(done&&now-doneAt>1800){ov.remove();res(path.length-1);return}
       requestAnimationFrame(frame)}

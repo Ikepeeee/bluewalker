@@ -459,7 +459,7 @@ function mkFS(){return{ch:{
     'geo36e.key':F('-----BEGIN FAKE UPLINK KEY-----\nR0VPLTM2RSBpcyBqdXN0IGEgd2VhdGhlciBzYXQ=\n-----END FAKE UPLINK KEY-----'),
     'members.csv':Object.assign(F('-----BEGIN BEPPAN ENCRYPTED FILE-----\nVTJGc2RHVmtYMSt2R2x1ZUB3YWxrZXIvQkVQUEFOLz\nk3cm9vdHMvbWVtYmVycy5jc3YvYWVzLTI1Ni1nY20v\nTk9UX0FfUkVBTF9DSVBIRVJfSlVTVF9BX0pPS0U9PQ\n-----END BEPPAN ENCRYPTED FILE-----\n(encrypted: decrypt members.csv)'),{enc:['name,codename,unit,status','████ ████,LEADER,指揮,ACTIVE','████ ████,SNIPER,狙撃,ACTIVE','████ ████,MEDIC,医療,ACTIVE','████ ████,DRIVER,輸送,ACTIVE','████ ████,GHOST,潜入,MIA','blue@walker,BLUE,電子戦,NEW']}),
     'manju_recipe.txt':F('赤い饅頭の作り方\n1. 普通の饅頭を用意する\n2. 赤くする\n3. そっと置く'),
-    'enemy_hq.key':F('-----BEGIN FAKE KEY-----\nbm90IGEgcmVhbCBrZXkgOik=\n-----END FAKE KEY-----\n（この鍵があると enemy-hq に ssh できます）'),
+    'enemy_hq.key':F('-----BEGIN FAKE KEY-----\nbm90IGEgcmVhbCBrZXkgOik=\n-----END FAKE KEY-----\n（使い方: ssh -i enemy_hq.key enemy-hq）'),
     'deeper':{lock:/^(hare|kumori|ame|yuki)$/i,ch:{'final.txt':F('最深部の機密:\nここまで来たあなたは、たぶん暇です。\n明日の天気を見て、早めに寝ましょう。\n\n> curl wttr.in')}}}}}}}
 const HOSTS={
   'enemy-hq':{ip:'2001:db8:bad::1',ping:[80,140],needKey:true,banner:'敵組織 本部サーバー — 関係者以外の接続を固く禁ず',fs:{ch:{
@@ -671,11 +671,16 @@ async function exec(s,g){
   case 'netmap':line('Scanning fictional network 2001:db8::/32 ...','d');
     for(const [h,s] of Object.entries(HOSTS)){await sleep(220);line(`  ${s.ip.padEnd(22)} ${h.padEnd(14)} ${String(rnd(...s.ping)).padStart(5)}ms  ${s.needRoot?'[要: root]':s.needKey?'[要: 認証鍵]':'OPEN'}`,s.needKey||s.needRoot?'r':'g')}
     line('ssh <host> で侵入できます（すべて架空のサーバーです）','d');return 0;
-  case 'ssh':{const h=(a[0]||'').replace(/^.*@/,'');if(!h){line('usage: ssh <host>　（netmap で一覧）','d');return 255}
+  case 'ssh':{let idf=null,hr='';for(let i=0;i<a.length;i++){const x=a[i];if(x==='-i'){idf=a[++i]||'';continue}if(/^-[pJlLoFE]$/.test(x)){i++;continue}if(x.startsWith('-'))continue;if(!hr)hr=x}
+    const h=hr.replace(/^.*@/,'');if(!h){line('usage: ssh <host>　（netmap で一覧）','d');return 255}
     if(host!=='walker'){line('まず exit で手元の端末に戻ってください','r');return 255}
     if(!HOSTS[h]){line(`ssh: Could not resolve hostname ${h}: Name or service not known`,'r');line('  netmap で侵入先を探せます','d');return 255}
     if(HOSTS[h].needRoot&&!root){line(`blue@${h}: Permission denied (publickey,keyboard-interactive).`,'r');line('  （権限が足りないようです）','d');return 255}
-    if(HOSTS[h].needKey&&FS.ch.top_secret.lock){if(!root){line(`blue@${h}: Permission denied (publickey).`,'r');line('  鍵は top_secret/ のどこかにあるようです','d');return 255}
+    let keyOk=false;if(idf!==null){const kp=resolve(idf);const kn=locked(kp.slice(0,-1))?'denied':node(kp);
+      if(kn==='denied')line(`Warning: Identity file ${idf} not accessible: Permission denied.`,'y');
+      else if(!kn||kn.ch)line(`Warning: Identity file ${idf} not accessible: No such file or directory.`,'y');
+      else if(HOSTS[h].needKey&&kp[kp.length-1]==='enemy_hq.key'&&kn===FS.ch.top_secret.ch['enemy_hq.key']){keyOk=true;line(`Authenticated to ${h} ([${HOSTS[h].ip}]:22) using "publickey".`,'g')}}
+    if(HOSTS[h].needKey&&!keyOk){if(!root){line(`blue@${h}: Permission denied (publickey).`,'r');line(idf===null?'  ssh -i <鍵ファイル> で鍵を指定してください（鍵は top_secret/ のどこかに）':'  この鍵では入れないようです','d');return 255}
       line(`root@${h}: Permission denied (publickey).`,'r');await sleep(400);line('[*] forcing entry without key','r');await bar('forging credentials',1200,'r');await bar('overwhelming countermeasure',1200,'r')}
     await breach(h);return 0}
   case 'ping':{const h=a.filter((x,i)=>!x.startsWith('-')&&!/^-[cwi]$/.test(a[i-1]||'')).pop();const s=HOSTS[h]||(h==='localhost'?{ip:'::1',ping:[0,1]}:null);
